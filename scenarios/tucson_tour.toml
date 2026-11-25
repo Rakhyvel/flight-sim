@@ -1,8 +1,6 @@
 title = "Boneyard and Mount Lemmon"
 description = """
-Down to the mission, then thread the gap between Tumamoc and A Mountain.
-Past the university and the boneyard, climb to 10,000 ft for Mount Lemmon.
-Biosphere 2, then back to Tucson runway 12."""
+Down to the mission, then thread the gap between Tumamoc and A Mountain. Past the university and the boneyard, climb to 10,000 ft for Mount Lemmon. Biosphere 2, then back to Tucson runway 12."""
 region = "Tucson"
 plane = "cessna172"
 time_of_day = 16.5

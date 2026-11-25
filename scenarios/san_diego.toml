@@ -1,8 +1,6 @@
 title = "San Diego Bay"
 description = """
-Off Lindbergh Field and around Point Loma.
-Coronado, the Midway, Balboa Park, then up the coast
-to La Jolla and Torrey Pines. Land at Montgomery 10L."""
+Off Lindbergh Field and around Point Loma. Coronado, the Midway, Balboa Park, then up the coast to La Jolla and Torrey Pines. Land at Montgomery 10L."""
 region = "SoCal"
 plane = "cessna172"
 time_of_day = 10.0

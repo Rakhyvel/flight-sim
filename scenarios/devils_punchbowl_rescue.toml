@@ -1,8 +1,6 @@
 title = "Devil's Punchbowl"
 description = """
-Two hikers from the Devil's Punchbowl got turned around
-and walked out onto the desert flats.
-Off Fox Field, find them, and bring them back to runway 24."""
+Two hikers from the Devil's Punchbowl got turned around and walked out onto the desert flats. Off Fox Field, find them, and bring them back to runway 24."""
 region = "SoCal"
 plane = "cessna172"
 time_of_day = 18.0

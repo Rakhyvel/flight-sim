@@ -1,8 +1,6 @@
 title = "Molokai sea cliffs"
 description = """
-Around the north tip of West Maui, across the channel,
-then along the tallest sea cliffs in the world. Stay offshore.
-Land on Kalaupapa runway 23: 2,700 ft long, 75 ft wide."""
+Around the north tip of West Maui, across the channel, then along the tallest sea cliffs in the world. Stay offshore. Land on Kalaupapa runway 23: 2,700 ft long, 75 ft wide."""
 region = "Maui"
 plane = "j3cub"
 time_of_day = 10.0

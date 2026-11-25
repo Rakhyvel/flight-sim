@@ -1,8 +1,6 @@
 title = "The Las Vegas Strip"
 description = """
-Depart Henderson for the red rock west of town,
-then fly the Strip from the Luxor to Fremont Street.
-Land on North Las Vegas runway 30L."""
+Depart Henderson for the red rock west of town, then fly the Strip from the Luxor to Fremont Street. Land on North Las Vegas runway 30L."""
 region = "Grand Canyon"
 plane = "cessna172"
 time_of_day = 17.5

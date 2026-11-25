@@ -1,8 +1,6 @@
 title = "Seattle city tour"
 description = """
-Depart Renton northbound over Lake Washington.
-Take in the sights at 1,500 ft,
-then land on Boeing Field runway 14R."""
+Depart Renton northbound over Lake Washington. Take in the sights at 1,500 ft, then land on Boeing Field runway 14R."""
 region = "Seattle"
 plane = "cessna172"
 time_of_day = 16.5

@@ -1,8 +1,6 @@
 title = "Tuweep Valley"
 description = """
-A backpacker headed for Toroweap Overlook never came back.
-They're somewhere in the valley north of the rim.
-Find them in the Cub and bring them back to the Bar 10 strip."""
+A backpacker headed for Toroweap Overlook never came back. They're somewhere in the valley north of the rim. Find them in the Cub and bring them back to the Bar 10 strip."""
 region = "Grand Canyon"
 plane = "j3cub"
 time_of_day = 17.0

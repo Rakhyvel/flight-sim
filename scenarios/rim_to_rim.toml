@@ -1,8 +1,6 @@
 title = "Rim to rim" # pause...
 description = """
-Out of Grand Canyon Airport over the village,
-across to the North Rim and Point Imperial, down to the Confluence,
-back past the Watchtower to runway 21. Thin air, plan your climb."""
+Out of Grand Canyon Airport over the village, across to the North Rim and Point Imperial, down to the Confluence, back past the Watchtower to runway 21. Thin air, plan your climb."""
 region = "Grand Canyon"
 plane = "caravan"
 time_of_day = 16.0 # long shadows in the canyon

@@ -1,8 +1,6 @@
 title = "Monterey Bay"
 description = """
-Depart Watsonville for the Santa Cruz boardwalk,
-then straight across the bay to the aquarium
-and the Lone Cypress. Land Monterey 10R."""
+Depart Watsonville for the Santa Cruz boardwalk, then straight across the bay to the aquarium and the Lone Cypress. Land Monterey 10R."""
 region = "NorCal"
 plane = "cessna172"
 time_of_day = 12.0

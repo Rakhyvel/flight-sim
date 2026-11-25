@@ -1,8 +1,6 @@
 title = "Marin and the Gate"
 description = """
-Out of Gnoss Field and over Mount Tamalpais,
-down to the Golden Gate Bridge, around Alcatraz
-and Angel Island, then home to runway 31."""
+Out of Gnoss Field and over Mount Tamalpais, down to the Golden Gate Bridge, around Alcatraz and Angel Island, then home to runway 31."""
 region = "NorCal"
 plane = "j3cub"
 time_of_day = 10.0

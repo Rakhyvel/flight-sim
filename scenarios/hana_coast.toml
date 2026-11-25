@@ -1,8 +1,6 @@
 title = "The road to Hana"
 description = """
-Follow the north shore of Haleakala past Hookipa and Keanae.
-Stay over the water, the slopes rise fast inland.
-Circle out to sea and land on Hana runway 26."""
+Follow the north shore of Haleakala past Hookipa and Keanae. Stay over the water, the slopes rise fast inland. Circle out to sea and land on Hana runway 26."""
 region = "Maui"
 plane = "cessna172"
 time_of_day = 9.0

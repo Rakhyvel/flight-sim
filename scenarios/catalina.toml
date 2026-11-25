@@ -1,8 +1,6 @@
 title = "Airport in the Sky"
 description = """
-Depart Torrance, past Point Vicente and out across
-the channel to Avalon. Around to Two Harbors,
-then up onto Catalina's mountaintop runway 04."""
+Depart Torrance, past Point Vicente and out across the channel to Avalon. Around to Two Harbors, then up onto Catalina's mountaintop runway 04."""
 region = "SoCal"
 plane = "cessna172"
 time_of_day = 11.0

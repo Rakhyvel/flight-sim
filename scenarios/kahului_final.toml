@@ -1,8 +1,6 @@
 title = "Golden hour into Kahului"
 description = """
-Three miles out on final for runway 02.
-Fly the approach, touch down in the first third,
-and stop on the runway."""
+Three miles out on final for runway 02. Fly the approach, touch down in the first third, and stop on the runway."""
 region = "Maui"
 plane = "cessna172"
 time_of_day = 17.5

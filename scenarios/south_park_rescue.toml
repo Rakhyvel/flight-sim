@@ -1,9 +1,6 @@
 title = "Hot and High in South Park"
 description = """
-A climber came down off the Mosquito Range into South Park.
-The park is 9,400 ft up, so the 172 will be sluggish:
-use the whole clearing and keep it light.
-Come back to Buena Vista through Trout Creek Pass, not over the peaks."""
+A climber came down off the Mosquito Range into South Park. The park is 9,400 ft up, so the 172 will be sluggish: use the whole clearing and keep it light. Come back to Buena Vista through Trout Creek Pass, not over the peaks."""
 region = "Denver"
 plane = "cessna172"
 time_of_day = 10.0

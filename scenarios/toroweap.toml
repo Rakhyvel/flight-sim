@@ -1,8 +1,6 @@
 title = "Toroweap"
 description = """
-Off the dirt at Bar 10 and east to Toroweap,
-where the rim drops 3,000 ft straight to the river.
-Past Vulcan's Throne, then back to runway 34."""
+Off the dirt at Bar 10 and east to Toroweap, where the rim drops 3,000 ft straight to the river. Past Vulcan's Throne, then back to runway 34."""
 region = "Grand Canyon"
 plane = "j3cub"
 time_of_day = 8.5 # morning light into the inner gorge

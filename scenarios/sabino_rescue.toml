@@ -1,9 +1,6 @@
 title = "Lost near Sabino Canyon"
 description = """
-Two hikers are overdue near Sabino Canyon.
-They've laid out an orange signal panel somewhere flat.
-Find them, land beside it, and fly them to Tucson
-International runway 22."""
+Two hikers are overdue near Sabino Canyon. They've laid out an orange signal panel somewhere flat. Find them, land beside it, and fly them to Tucson International runway 22."""
 region = "Tucson"
 plane = "cessna172"
 time_of_day = 16.5 # the light's going

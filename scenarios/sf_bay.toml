@@ -1,8 +1,6 @@
 title = "San Francisco Bay"
 description = """
-North up the coast from Half Moon Bay past Mavericks.
-Ocean Beach, under the clouds at the Golden Gate,
-Alcatraz, downtown, the Bay Bridge. Land Oakland 10R."""
+North up the coast from Half Moon Bay past Mavericks. Ocean Beach, under the clouds at the Golden Gate, Alcatraz, downtown, the Bay Bridge. Land Oakland 10R."""
 region = "NorCal"
 plane = "cessna172"
 time_of_day = 15.0

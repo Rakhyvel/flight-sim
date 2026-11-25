@@ -1,9 +1,6 @@
 title = "Walnut Canyon"
 description = """
-Two hikers climbed out of Walnut Canyon on the wrong side
-and are waiting somewhere on the rim east of Flagstaff.
-Find their panel and bring them back to Flagstaff runway 21.
-It's 7,000 ft up here, so use all of the clearing."""
+Two hikers climbed out of Walnut Canyon on the wrong side and are waiting somewhere on the rim east of Flagstaff. Find their panel and bring them back to Flagstaff runway 21. It's 7,000 ft up here, so use all of the clearing."""
 region = "Grand Canyon"
 plane = "cessna172"
 time_of_day = 16.0

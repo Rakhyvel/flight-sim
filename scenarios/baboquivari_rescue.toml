@@ -1,8 +1,6 @@
 title = "Baboquivari"
 description = """
-Two climbers are overdue off Baboquivari Peak.
-They've walked out into the Altar Valley and laid out a panel.
-Off Ryan Field, find them, and bring them back to runway 06R."""
+Two climbers are overdue off Baboquivari Peak. They've walked out into the Altar Valley and laid out a panel. Off Ryan Field, find them, and bring them back to runway 06R."""
 region = "Tucson"
 plane = "cessna172"
 time_of_day = 7.0

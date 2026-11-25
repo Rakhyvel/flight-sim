@@ -1,8 +1,6 @@
 title = "Volcanoes of the Big Island"
 description = """
-Depart Hilo west, then south to Kilauea's caldera.
-Down the rift past the sea arch and around Cape Kumukahi.
-Straight in over the bay to Hilo runway 26."""
+Depart Hilo west, then south to Kilauea's caldera. Down the rift past the sea arch and around Cape Kumukahi. Straight in over the bay to Hilo runway 26."""
 region = "Maui"
 plane = "cessna172"
 time_of_day = 15.0

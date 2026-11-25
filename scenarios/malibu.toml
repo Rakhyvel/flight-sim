@@ -1,8 +1,6 @@
 title = "Malibu coast"
 description = """
-Low and slow down the coast from Camarillo,
-past Point Mugu, Point Dume and the Malibu pier.
-Land at Santa Monica runway 03."""
+Low and slow down the coast from Camarillo, past Point Mugu, Point Dume and the Malibu pier. Land at Santa Monica runway 03."""
 region = "SoCal"
 plane = "j3cub"
 time_of_day = 16.5 # sun low over the water

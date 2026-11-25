@@ -1,8 +1,6 @@
 title = "San Clemente cargo run"
 description = """
-Supplies for the Navy island, 70 nm out.
-Off Lindbergh past Point Loma, then open ocean
-all the way to San Clemente runway 24."""
+Supplies for the Navy island, 70 nm out. Off Lindbergh past Point Loma, then open ocean all the way to San Clemente runway 24."""
 region = "SoCal"
 plane = "twin_otter"
 time_of_day = 7.0 # first run of the day

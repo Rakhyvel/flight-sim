@@ -1,8 +1,6 @@
 title = "Horseshoe Bend and Lake Powell"
 description = """
-Out of Page past Glen Canyon Dam and Horseshoe Bend,
-down to Navajo Bridge and Lees Ferry, then up over Lake Powell.
-Land on Page runway 15."""
+Out of Page past Glen Canyon Dam and Horseshoe Bend, down to Navajo Bridge and Lees Ferry, then up over Lake Powell. Land on Page runway 15."""
 region = "Grand Canyon"
 plane = "cessna172"
 time_of_day = 10.0

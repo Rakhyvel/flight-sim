@@ -1,8 +1,6 @@
 title = "Borrego Badlands"
 description = """
-A hiker in the Anza-Borrego badlands is out of water.
-Off the dirt at Ocotillo Wells, find their panel
-before the afternoon heat sets in, and bring them back."""
+A hiker in the Anza-Borrego badlands is out of water. Off the dirt at Ocotillo Wells, find their panel before the afternoon heat sets in, and bring them back."""
 region = "SoCal"
 plane = "j3cub"
 time_of_day = 9.0

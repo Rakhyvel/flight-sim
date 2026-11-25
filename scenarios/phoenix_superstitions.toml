@@ -1,9 +1,7 @@
 # Dedicated to Yeshua Loya. Rest in peace, man.
 title = "Valley of the Sun"
 description = """
-Depart Scottsdale runway 21 past Camelback,
-then out east to the Superstition Mountains.
-Land on Falcon Field runway 22L."""
+Depart Scottsdale runway 21 past Camelback, then out east to the Superstition Mountains. Land on Falcon Field runway 22L."""
 region = "Tucson"
 plane = "cessna172"
 time_of_day = 17.0 # low sun on the Superstitions' west face
