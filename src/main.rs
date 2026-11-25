@@ -137,6 +137,7 @@ const BRIEFING_TIME: f64 = 10.0;
 // - [ ] cockpit camera? idrc about this ngl
 // - [ ] ATIS readouts, maybe in a synthesized/phonetic voice? that'd be cool
 // - [ ] flight recorder for analysis
+// - [ ] career mode, where you have to do contracts for money for upgrades to your plane or for better planes?
 
 fn main() -> Result<(), Error> {
     run(

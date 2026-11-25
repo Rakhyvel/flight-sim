@@ -15,8 +15,8 @@ use apricot::{
     input::Scancode,
     render::{assets::FontId, RenderContext},
     ui::{
-        Align, Anchor, AnchorPoint, Button, ButtonLook, Container, Flow, Label, Layers, Modal,
-        Rule, ScrollContainer, Widget, STYLE,
+        Align, Anchor, AnchorPoint, Button, ButtonLook, Container, Flow, Justify, Label, Layers,
+        Modal, Rule, ScrollContainer, Widget, STYLE,
     },
 };
 use nalgebra_glm::{vec2, vec4, Vec2, Vec4};
@@ -93,7 +93,9 @@ pub struct Menu {
     map_note: Text,
 
     title: Text,
-    details: Text,
+    region: Text,
+    plane: Text,
+    time: Text,
     description: Text,
     objectives: Text,
     route: Rc<RefCell<Option<Route>>>,
@@ -110,6 +112,7 @@ impl Menu {
         let r = &app.renderer;
         let heading = r.add_font_from_bytes(REGULAR, "menu_heading", 28, FontStyle::NORMAL)?;
         let body = r.add_font_from_bytes(LIGHT, "menu_body", 18, FontStyle::NORMAL)?;
+        let key = r.add_font_from_bytes(REGULAR, "menu_key", 14, FontStyle::NORMAL)?;
         let text = |s: &str| Rc::new(RefCell::new(s.to_string()));
 
         // Load everything from disk
@@ -151,7 +154,9 @@ impl Menu {
             unmappable: HashMap::new(),
             map_note: text(""),
             title: text("Pick a flight"),
-            details: text(""),
+            region: text(""),
+            plane: text(""),
+            time: text(""),
             description: text(""),
             objectives: text(""),
             route: Rc::new(RefCell::new(None)),
@@ -163,7 +168,7 @@ impl Menu {
             loading_step: text(""),
         };
         menu.ui = Layers::new()
-            .layer(menu.build(app, heading, body))
+            .layer(menu.build(app, heading, body, key))
             .layer(menu.build_loading(app, heading, body));
         menu.ui.layout(app);
         if let Some(path) = launch {
@@ -172,7 +177,7 @@ impl Menu {
         Ok(menu)
     }
 
-    fn build(&self, app: &App, heading: FontId, body: FontId) -> Anchor<Msg> {
+    fn build(&self, app: &App, heading: FontId, body: FontId, key: FontId) -> Anchor<Msg> {
         let r = &app.renderer;
 
         // Build the scenarios
@@ -187,6 +192,7 @@ impl Menu {
                 Box::new(
                     Button::text(ENTRY_SIZE, name)
                         .font(body)
+                        .look(self.entry_looks[i].clone())
                         .on_click(Msg::Select(i)),
                 ) as Box<dyn Widget<Msg>>
             })
@@ -201,9 +207,13 @@ impl Menu {
         let wrap_width = DETAILS_WIDTH - 16.0; // room for the scroll bar
         let brief = container![
             Label::new(self.title.clone(), heading, r).wrap(wrap_width, r),
-            Label::new(self.details.clone(), body, r)
-                .color(STYLE.accent_bright)
-                .wrap(wrap_width, r),
+            container![
+                stat_row("REGION", self.region.clone(), key, body, wrap_width, r),
+                stat_row("PLANE", self.plane.clone(), key, body, wrap_width, r),
+                stat_row("TIME", self.time.clone(), key, body, wrap_width, r),
+            ]
+            .padding(Vec2::zeros())
+            .gap(4.0),
             Rule::horizontal(wrap_width).color(STYLE.border_subtle),
             Label::new(self.description.clone(), body, r)
                 .color(STYLE.text_secondary)
@@ -283,7 +293,9 @@ impl Menu {
         let Ok(s) = scenario else {
             let error = scenario.as_ref().err().cloned().unwrap_or_default();
             *self.title.borrow_mut() = path.clone();
-            *self.details.borrow_mut() = "Couldn't read this one".to_string();
+            *self.region.borrow_mut() = "".to_string();
+            *self.plane.borrow_mut() = "".to_string();
+            *self.time.borrow_mut() = "".to_string();
             *self.description.borrow_mut() = error;
             self.objectives.borrow_mut().clear();
             *self.route.borrow_mut() = None;
@@ -299,8 +311,9 @@ impl Menu {
             .get(&s.plane)
             .map_or(s.plane.as_str(), String::as_str);
         *self.title.borrow_mut() = s.title.clone();
-        *self.details.borrow_mut() =
-            format!("{region_title} | {plane} | {}", clock_time(s.time_of_day));
+        *self.region.borrow_mut() = region_title.to_string();
+        *self.plane.borrow_mut() = plane.to_string();
+        *self.time.borrow_mut() = clock_time(s.time_of_day);
         *self.description.borrow_mut() = s.description.clone();
         *self.objectives.borrow_mut() = s
             .objectives()
@@ -543,4 +556,24 @@ fn draw_backdrop(app: &App, overview: &Overview) {
 fn clock_time(hours: f64) -> String {
     let minutes = (hours * 60.0).round() as u32;
     format!("{:02}:{:02}", minutes / 60 % 24, minutes % 60)
+}
+
+/// Helper to make a table row
+fn stat_row(
+    key: &str,
+    value: Text,
+    key_font: FontId,
+    value_font: FontId,
+    width: f32,
+    r: &RenderContext,
+) -> Container<Msg> {
+    container![
+        Label::new(key, key_font, r).color(STYLE.text_secondary),
+        Label::new(value, value_font, r).color(STYLE.accent_bright),
+    ]
+    .flow(Flow::Horizontal)
+    .justify(Justify::SpaceBetween)
+    .cross_align(Align::Center)
+    .fixed_width(width)
+    .padding(Vec2::zeros())
 }

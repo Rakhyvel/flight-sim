@@ -95,13 +95,26 @@ impl Controls {
             let stick_pitch = js.axis(1);
             let stick_yaw = js.axis(2);
 
-            self.pitch = response_curve(stick_pitch, 0.5);
-            self.roll = response_curve(stick_roll, 0.5);
-            self.yaw = -response_curve(stick_yaw, 0.5);
+            self.pitch = stick_response(stick_pitch);
+            self.roll = stick_response(stick_roll);
+            self.yaw = -stick_response(stick_yaw);
+
+            println!("{stick_pitch:.4}");
 
             self.throttle = (1.0 - js.axis(3)) * 0.5;
         }
     }
+}
+
+/// Stick travel around the centre that's ignored, to hide the stick's jitter
+const STICK_DEADZONE: f32 = 0.02;
+/// How much the stick's response bends towards the ends. 0 is straight
+const STICK_CURVE: f32 = 0.15;
+
+/// Stick position to control position, both -1 to 1
+fn stick_response(x: f32) -> f32 {
+    let past_deadzone = ((x.abs() - STICK_DEADZONE) / (1.0 - STICK_DEADZONE)).max(0.0);
+    x.signum() * response_curve(past_deadzone, STICK_CURVE)
 }
 
 fn response_curve(x: f32, cubic: f32) -> f32 {
