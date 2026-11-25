@@ -9,7 +9,7 @@ title = "Front Range"
 tiff = "denver.tif"
 
 [[regions]]
-name = "NorCal"
+name = "Seattle"
 title = "Pacific Northwest"
 tiff = "seattle.tif"
 

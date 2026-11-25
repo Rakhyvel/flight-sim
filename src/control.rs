@@ -95,9 +95,11 @@ impl Controls {
             let stick_pitch = js.axis(1);
             let stick_yaw = js.axis(2);
 
-            self.pitch = stick_response(stick_pitch);
-            self.roll = stick_response(stick_roll);
-            self.yaw = -stick_response(stick_yaw);
+            const STICK_SMOOTHING: f32 = 0.06;
+            let follow = 1.0 - (-dt / STICK_SMOOTHING).exp();
+            self.pitch += (stick_response(stick_pitch) - self.pitch) * follow;
+            self.roll += (stick_response(stick_roll) - self.roll) * follow;
+            self.yaw += (-stick_response(stick_yaw) - self.yaw) * follow;
 
             println!("{stick_pitch:.4}");
 
