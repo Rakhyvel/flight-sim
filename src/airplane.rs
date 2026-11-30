@@ -3,7 +3,7 @@
 use std::{collections::HashMap, f64::consts::FRAC_PI_2};
 
 use apricot::camera::floating_origin::FloatingOrigin;
-use nalgebra_glm::{vec3, DQuat, DVec3, Mat4, Vec3};
+use nalgebra_glm::{smoothstep, vec3, DQuat, DVec3, Mat4, Vec3};
 
 use crate::{
     config::{AirplaneConfig, ContactKind, FlapConfig},
@@ -128,13 +128,13 @@ impl GroundEffect {
 
     /// The ground effect at some height for a config
     fn at(height: f64, config: &AirplaneConfig) -> Self {
-        let aspect_ratio = config.wingspan * config.wingspan / config.wing_area;
         // wieselsberger, which should be better than mccormick for high-wings
         let height_per_span = (height / config.wingspan).clamp(0.0, 1.0);
         let induced_drag_cut =
             ((1.0 - 1.32 * height_per_span) / (1.05 + 7.4 * height_per_span)).max(0.0);
         let induced_drag_left = 1.0 - induced_drag_cut;
-        let k = config.lift_slope / (std::f64::consts::PI * aspect_ratio - config.lift_slope);
+        let k =
+            config.lift_slope / (std::f64::consts::PI * config.aspect_ratio() - config.lift_slope);
         Self {
             lift_gain: (1.0 + k) / (1.0 + induced_drag_left * k),
             induced_drag_left,
@@ -387,10 +387,8 @@ impl Airplane {
     }
 
     fn tail_downwash_relief(&self, aero: &AeroState, ground_effects: [GroundEffect; 2]) -> f64 {
-        let c = &self.config;
-        let aspect_ratio = c.wingspan * c.wingspan / c.wing_area; // TODO: move this to a method of config
         let c_lift = self.lift_coefficient(aero.angle_of_attack, GroundEffect::FREE_AIR);
-        let downwash = 2.0 * c_lift / (std::f64::consts::PI * aspect_ratio);
+        let downwash = 2.0 * c_lift / (std::f64::consts::PI * self.config.aspect_ratio());
         let downwas_left =
             (ground_effects[0].induced_drag_left + ground_effects[1].induced_drag_left) / 2.0;
         downwash * (1.0 - downwas_left)
@@ -407,7 +405,7 @@ impl Airplane {
         }
 
         let c = &self.config;
-        let aspect_ratio = c.wingspan * c.wingspan / c.wing_area;
+        let aspect_ratio = c.aspect_ratio();
         let inv_orientation = nalgebra_glm::quat_inverse(&self.orientation);
         let body_vel = nalgebra_glm::quat_rotate_vec3(&inv_orientation, &self.vel);
 
@@ -520,12 +518,10 @@ impl Airplane {
         let blend_width = 8.0_f64.to_radians();
 
         if alpha > alpha_stall_pos {
-            let t = ((alpha - alpha_stall_pos) / blend_width).min(1.0);
-            let t = t * t * (3.0 - 2.0 * t); // smoothstep
+            let t = smoothstep(0.0, blend_width, alpha - alpha_stall_pos);
             max_cl + (flat_plate - max_cl) * t
         } else if alpha < alpha_stall_neg {
-            let t = ((alpha_stall_neg - alpha) / blend_width).min(1.0);
-            let t = t * t * (3.0 - 2.0 * t); // smoothstep
+            let t = smoothstep(0.0, blend_width, alpha_stall_neg - alpha);
             min_cl + (flat_plate - min_cl) * t
         } else {
             linear

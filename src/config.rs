@@ -224,6 +224,10 @@ impl AirplaneConfig {
         Ok(config)
     }
 
+    pub fn aspect_ratio(&self) -> f64 {
+        self.wingspan * self.wingspan / self.wing_area
+    }
+
     /// How far the bottom of the lowest wheel is below the center of gravity [m]
     /// In body space (obviously)
     pub fn gear_height(&self) -> f64 {

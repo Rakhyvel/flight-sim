@@ -2,7 +2,7 @@
 //! Shading comes from the 3D shader, so these are flat base colors
 
 use apricot::terrain::noise::value_noise;
-use nalgebra_glm::Vec3;
+use nalgebra_glm::{smoothstep, Vec3};
 
 use crate::heightmap::Heightmap;
 
@@ -121,9 +121,4 @@ fn local_relief(map: &Heightmap, gx: i32, gz: i32) -> f32 {
 
 fn lerp(a: [f32; 3], b: [f32; 3], t: f32) -> Vec3 {
     Vec3::from(a).lerp(&Vec3::from(b), t)
-}
-
-fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
-    let t = ((x - edge0) / (edge1 - edge0)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
 }

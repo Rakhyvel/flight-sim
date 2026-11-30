@@ -1,7 +1,4 @@
-use apricot::{
-    geometry::rectangle::Rectangle,
-    render::{assets::TextureId, RenderContext},
-};
+use apricot::{geometry::rectangle::Rectangle, render::RenderContext};
 use nalgebra_glm::{vec2, Vec2, Vec4};
 
 use crate::{
@@ -23,6 +20,7 @@ pub fn size(t: &Theme) -> f32 {
     2.0 * (t.pad + radius(t))
 }
 
+/// Heading-up map with the route still to fly on it
 pub fn draw(
     renderer: &RenderContext,
     t: &Theme,
@@ -32,36 +30,15 @@ pub fn draw(
 ) {
     widgets::draw_plate(renderer, rect);
     renderer.set_font(t.body);
-    let route = data.nav.as_ref().map_or(&[][..], |n| &n.route[..]);
-    draw_minimap(
-        renderer,
-        t,
-        rect.pos + rect.size / 2.0,
-        radius(t),
-        minimap.minimap.texture,
-        MINIMAP_PX as f32,
-        data.heading,
-        MINIMAP_RANGE,
-        route,
-    );
-}
+    let route = data.nav.as_ref().map_or(&[][..], |n| &n.route[..]); // world (x, z) offsets from the plane [m]
+    let heading = data.heading;
+    let center = rect.pos + rect.size / 2.0;
+    let r = radius(t);
 
-/// Heading-up map with the route on it. `route` is the waypoints still to fly, as world (x, z)
-/// offsets from the plane [m]
-fn draw_minimap(
-    renderer: &RenderContext,
-    t: &Theme,
-    center: Vec2,
-    r: f32,
-    map: TextureId,
-    map_px: f32,
-    heading: f32,
-    range: f32,
-    route: &[Vec2],
-) {
     let square = Rectangle::new(center.x - r, center.y - r, 2.0 * r, 2.0 * r);
+    let map_px = MINIMAP_PX as f32;
     renderer.draw_texture(
-        map,
+        minimap.minimap.texture,
         square,
         Rectangle::new(0.0, map_px, map_px, -map_px),
         Vec4::new(1.0, 1.0, 1.0, 1.0),
@@ -69,7 +46,8 @@ fn draw_minimap(
 
     // Rotate world offsets so the plane's heading points up
     let (s, c) = heading.sin_cos();
-    let to_screen = |d: Vec2| center + vec2(d.x * c + d.y * s, d.y * c - d.x * s) * (r / range);
+    let to_screen =
+        |d: Vec2| center + vec2(d.x * c + d.y * s, d.y * c - d.x * s) * (r / MINIMAP_RANGE);
 
     let dot = 0.25 * t.em;
 

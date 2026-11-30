@@ -65,6 +65,15 @@ struct BuiltTile {
     normals: TextureId,
 }
 
+impl BuiltTile {
+    /// Free its mesh and textures on the GPU
+    fn unload(self, renderer: &RenderContext) {
+        renderer.unload_mesh(self.model.mesh);
+        renderer.unload_texture(self.model.texture);
+        renderer.unload_texture(self.normals);
+    }
+}
+
 pub struct World {
     pub runways: Vec<Runway>,
     /// Where each runway's meshes are anchored, and its asphalt and markings
@@ -149,9 +158,7 @@ impl World {
             renderer.unload_mesh(marks);
         }
         for (_, built_tile) in self.tiles.drain() {
-            renderer.unload_mesh(built_tile.model.mesh);
-            renderer.unload_texture(built_tile.model.texture);
-            renderer.unload_texture(built_tile.normals);
+            built_tile.unload(renderer);
         }
     }
 
@@ -286,9 +293,7 @@ impl World {
             .collect();
         for tile in unused {
             if let Some(built_tile) = self.tiles.remove(&tile) {
-                renderer.unload_mesh(built_tile.model.mesh);
-                renderer.unload_texture(built_tile.model.texture);
-                renderer.unload_texture(built_tile.normals);
+                built_tile.unload(renderer);
             }
         }
     }

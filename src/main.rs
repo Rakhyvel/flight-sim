@@ -80,7 +80,7 @@ const BRIEFING_TIME: f64 = 10.0;
 //     - [ ] engine torque and P-factor
 //     - [ ] cm_alpha_dot term
 // - [x] joystick
-//     - [ ] trim
+//     - [x] trim
 //     - [ ] wing leveler for big airplanes
 // - [x] better plane model
 //     - [x] c to free mouse orbit, and joystick hat
@@ -94,6 +94,7 @@ const BRIEFING_TIME: f64 = 10.0;
 //     - [ ] water above sea level, I feel like _i_ can tell where there should be water, it's really flat and in a valley, so hopefully an algorithm can too
 //     - [ ] seamless flight between two regions' tiffs, OR >=750km^2 maps
 //     - [ ] climate, so that AZ looks hot/dry, CA/CO look cool/dry, HI looks hot/wet. could probably just interpolate fixed city climate averages
+//     - [ ] small faint line for the real horizon
 // - [ ] weather, wind, time of day
 //     - [x] distance haze, fog
 //     - [ ] Higher LOD shadow maps for the airplane, maybe cascading shadow maps
@@ -124,6 +125,7 @@ const BRIEFING_TIME: f64 = 10.0;
 // - [x] fuel, wet mass, cargo mass
 // - [x] waypoints, IFR, ATC call outs? flight plans?
 //     - [ ] keep approaches clear of terrain
+//     - [ ] small sound effect when a waypoint has been cleared
 // - [ ] missions/scenarios
 //     - [x] load from toml, title, have desc, region, ToD, plane load out, waypoints, and landing objectives
 //     - [ ] use apricot modal instead of Notice, because Notice doens't do word wrapping!
@@ -139,6 +141,7 @@ const BRIEFING_TIME: f64 = 10.0;
 //     - [x] lists scenarios
 //     - [ ] arrow keys should select the next scenario down
 //     - [ ] estimated time for the scenarios
+//     - [ ] controls menu
 // - [ ] pause menu (split up sim clock vs app clock)
 // - [ ] ability to configure joysticks and key bindings
 // - [ ] cockpit camera? idrc about this ngl
