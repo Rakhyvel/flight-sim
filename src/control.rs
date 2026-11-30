@@ -1,4 +1,7 @@
 use apricot::input::Input;
+use sdl2::{joystick::HatState, keyboard::Scancode};
+
+pub const TRIM_KEY: Scancode = Scancode::Home;
 
 /// What the pilot is commanding
 pub struct Controls {
@@ -7,6 +10,9 @@ pub struct Controls {
     pub roll: f32,     // -1 to 1
     pub yaw: f32,      // -1 to 1
     pub throttle: f32, // 0 to 1
+
+    /// Which way the trim is being run, -1 nose down to 1 nose up, 0 left alone
+    pub trim_dir: f32,
 
     // Component controls
     pub brakes: f32,
@@ -28,6 +34,8 @@ impl Controls {
             yaw: 0.0,
             throttle: 0.0,
 
+            trim_dir: 0.0,
+
             brakes: 0.0,
             flap_step: 0,
 
@@ -45,42 +53,54 @@ impl Controls {
         self.target_brakes = 0.0;
         self.flap_step = 0;
 
-        if input.key_down(sdl2::keyboard::Scancode::LShift) {
+        if input.key_down(Scancode::LShift) {
             self.throttle += 0.01;
         }
-        if input.key_down(sdl2::keyboard::Scancode::LCtrl) {
+        if input.key_down(Scancode::LCtrl) {
             self.throttle -= 0.01;
         }
         self.throttle = self.throttle.clamp(0.0, 1.0);
 
         // TODO: This is kinda a mess but I feel like this is the only way?
-        if input.key_down(sdl2::keyboard::Scancode::W) {
+        if input.key_down(Scancode::W) {
             self.target_pitch -= 1.0;
         }
-        if input.key_down(sdl2::keyboard::Scancode::S) {
+        if input.key_down(Scancode::S) {
             self.target_pitch += 1.0;
         }
-        if input.key_down(sdl2::keyboard::Scancode::A) {
+        if input.key_down(Scancode::A) {
             self.target_yaw += 1.0;
         }
-        if input.key_down(sdl2::keyboard::Scancode::D) {
+        if input.key_down(Scancode::D) {
             self.target_yaw -= 1.0;
         }
-        if input.key_down(sdl2::keyboard::Scancode::Q) {
+        if input.key_down(Scancode::Q) {
             self.target_roll -= 1.0;
         }
-        if input.key_down(sdl2::keyboard::Scancode::E) {
+        if input.key_down(Scancode::E) {
             self.target_roll += 1.0;
         }
-        if input.key_down(sdl2::keyboard::Scancode::B) {
+        if input.key_down(Scancode::B) {
             self.target_brakes = 1.0;
         }
-        if input.key_pressed(sdl2::keyboard::Scancode::F) {
+        if input.key_pressed(Scancode::F) {
             self.flap_step += 1;
         }
-        if input.key_pressed(sdl2::keyboard::Scancode::V) {
+        if input.key_pressed(Scancode::V) {
             self.flap_step -= 1;
         }
+
+        self.trim_dir = if input.key_down(TRIM_KEY) {
+            let hat_dir: f32 = match input.joystick().map_or(HatState::Centered, |js| js.hat(0)) {
+                HatState::Up | HatState::LeftUp | HatState::RightUp => -1.0,
+                HatState::Down | HatState::LeftDown | HatState::RightDown => 1.0,
+                _ => 0.0,
+            };
+            // TODO: do the same for arrow keys
+            hat_dir.clamp(-1.0, 1.0)
+        } else {
+            0.0
+        };
 
         // Smooth the effects
         let smoothing = 5.0 * dt;
@@ -100,8 +120,6 @@ impl Controls {
             self.pitch += (stick_response(stick_pitch) - self.pitch) * follow;
             self.roll += (stick_response(stick_roll) - self.roll) * follow;
             self.yaw += (-stick_response(stick_yaw) - self.yaw) * follow;
-
-            println!("{stick_pitch:.4}");
 
             self.throttle = (1.0 - js.axis(3)) * 0.5;
         }

@@ -47,6 +47,7 @@ pub struct AirplaneConfig {
     pub field_length_m: f64,
 
     pub control_limits: ControlLimits,
+    pub trim: TrimConfig,
     /// Stability derivatives (standard aero sign conventions)
     pub derivs: StabilityDerivatives,
     pub gear: GearConfig,
@@ -117,6 +118,16 @@ pub struct FlapConfig {
     pub delta_cm: f64,
     /// Seconds for the flaps to go from up to fully down
     pub travel_time: f64,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+pub struct TrimConfig {
+    /// How fast the trim changes
+    pub rate: f32,
+    /// Furthest it goes either way
+    pub limit: f32,
+    /// What the trim is set to for takeoff
+    pub takeoff: f32,
 }
 
 #[derive(Clone, Copy, Deserialize)]

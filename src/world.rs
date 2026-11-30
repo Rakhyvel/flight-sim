@@ -18,7 +18,7 @@ use apricot::{
 use nalgebra_glm::{vec2, vec3, vec4, DVec2, DVec3, Mat4, Vec3, Vec4};
 
 use crate::{
-    airport::{self, Airport, Navaid, Runway},
+    airport::{self, Runway},
     heightmap::Heightmap,
     runway_model, terrain_color,
     tiles::{Tile, TileHeights, TileTree, TILE_QUADS},
@@ -69,8 +69,6 @@ pub struct World {
     pub runways: Vec<Runway>,
     /// Where each runway's meshes are anchored, and its asphalt and markings
     runway_meshes: Vec<(DVec3, MeshId, MeshId)>,
-    /// Every airport and navaid on the map
-    pub waypoints: Vec<Waypoint>,
 
     pub map: Heightmap,
     /// Which tiles to draw
@@ -99,38 +97,6 @@ impl World {
             max_error_px: MAX_ERROR_PX,
             pixels_per_radian: PIXELS_PER_RADIAN,
         };
-
-        // Load the airports and navaids
-        let on_map = |lat: f64, lon: f64| map.contains_lat_lon(lat, lon, 0.0);
-        let mut waypoints = Vec::new();
-        for Airport {
-            ident,
-            latitude_deg,
-            longitude_deg,
-            ..
-        } in airport::load_airports("assets/airports.csv", on_map)?
-        {
-            waypoints.push(Waypoint {
-                name: ident,
-                pos: map.geo.to_world(latitude_deg, longitude_deg),
-                altitude: None,
-                kind: WaypointKind::Airport,
-            })
-        }
-        for Navaid {
-            ident,
-            latitude_deg,
-            longitude_deg,
-            ..
-        } in airport::load_navaids("assets/navaids.csv", on_map)?
-        {
-            waypoints.push(Waypoint {
-                name: ident,
-                pos: map.geo.to_world(latitude_deg, longitude_deg),
-                altitude: None,
-                kind: WaypointKind::Navaid,
-            })
-        }
 
         // Load the runways
         let runways = airport::load_runways("assets/runways.csv", |le, he| {
@@ -168,7 +134,6 @@ impl World {
         Ok(Self {
             runways,
             runway_meshes,
-            waypoints,
             map,
             tree,
             tiles: HashMap::new(),
@@ -201,12 +166,10 @@ impl World {
 
     /// Where to put a plane on `runway`
     pub fn spawn_point(&self, runway: &Runway) -> (DVec3, f64) {
-        let a = self.map.geo.to_world(runway.start.0, runway.start.1);
-        let b = self.map.geo.to_world(runway.end.0, runway.end.1);
-        let dir = (b - a).normalize();
-        let spot = a + dir * 30.0;
+        let s = self.strip(runway);
+        let spot = s.threshold + s.dir * 30.0;
         let (ground, _) = self.ground(spot.x, spot.y);
-        (vec3(spot.x, ground as f64, spot.y), dir.x.atan2(-dir.y))
+        (vec3(spot.x, ground as f64, spot.y), s.heading())
     }
 
     pub fn recenter(&mut self, pos: DVec3) {
@@ -399,10 +362,6 @@ impl World {
         renderer.uniform(program, "u_detail").set_f32(0.0);
     }
 
-    pub fn waypoint(&self, name: &str) -> Option<&Waypoint> {
-        self.waypoints.iter().find(|w| w.name == name)
-    }
-
     /// Where the runway lies on the map
     pub fn strip(&self, runway: &Runway) -> Strip {
         let a = self.map.geo.to_world(runway.start.0, runway.start.1);
@@ -434,9 +393,9 @@ impl World {
         let glide = 3.0_f64.to_radians().tan(); // 3 deg glide slope
         let final_approach_height: f64 = glide * 5.0 * M_PER_NM;
 
-        let a = self.map.geo.to_world(runway.start.0, runway.start.1);
-        let b = self.map.geo.to_world(runway.end.0, runway.end.1);
-        let inbound = (b - a).normalize();
+        let s = self.strip(runway);
+        let a = s.threshold;
+        let inbound = s.dir;
         let (threshold_h, _) = self.ground(a.x, a.y);
 
         let fix = |label: &str, out: f64, cross_height: f64| Waypoint {

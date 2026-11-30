@@ -11,6 +11,8 @@ use crate::{
     mass::PlaneMassProperties,
 };
 
+/// Grav accel constant [m/s^2]
+const G: f64 = 9.81;
 /// How much stiffer the airframe is than the tires (?)
 const AIRFRAME_STIFFNESS: f64 = 4.0;
 /// Tire sideways friction coeff
@@ -36,6 +38,10 @@ const ELEVATOR_EFFECTIVENESS: f64 = 0.5;
 
 pub const SEA_LEVEL_AIR_DENSITY: f64 = 1.225;
 
+// Auto-trim solver
+const TRIM_ATTITUDES: (f64, f64) = (-0.1, 0.3); // [rad] nose attitudes searched
+const TRIM_SOLVE_STEPS: usize = 30;
+
 pub struct Airplane {
     // State
     /// World position of the plane [m]
@@ -60,6 +66,7 @@ pub struct Airplane {
     mass_properties: PlaneMassProperties,
     fuel_flow: f64, // [kg/s]
     control_limits: DVec3,
+    pitch_trim: f32,
 
     /// What touched the ground during the last update
     contact: GroundContact,
@@ -78,16 +85,6 @@ struct Deflections {
     elevator: f64,
     aileron: f64,
     rudder: f64,
-}
-
-impl Deflections {
-    fn from_controls(controls: &Controls, limits: DVec3) -> Self {
-        Self {
-            elevator: -controls.pitch as f64 * limits.x,
-            aileron: controls.roll as f64 * limits.y,
-            rudder: controls.yaw as f64 * limits.z,
-        }
-    }
 }
 
 /// What touched the ground during the last update, and how hard
@@ -163,6 +160,7 @@ impl Airplane {
             flap_lever: 0,
             flaps: 0.0,
             slip_ball: 0.0,
+            pitch_trim: config.trim.takeoff,
             config,
             fuel_tank_masses,
             station_load_masses,
@@ -195,11 +193,7 @@ impl Airplane {
             .map(|t| t.capacity_kg * fuel_fraction)
             .collect();
 
-        self.mass_properties = PlaneMassProperties::new(
-            &self.config,
-            &self.fuel_tank_masses,
-            &self.station_load_masses,
-        );
+        self.reweigh();
 
         Ok(())
     }
@@ -224,6 +218,9 @@ impl Airplane {
             let last = f.detents.len().saturating_sub(1) as i32;
             self.flap_lever = (self.flap_lever as i32 + controls.flap_step).clamp(0, last) as usize;
         }
+        let trim = self.config.trim;
+        self.pitch_trim = (self.pitch_trim + controls.trim_dir * trim.rate * dt as f32)
+            .clamp(-trim.limit, trim.limit);
 
         let steps = (dt / MAX_PHYSICS_STEP).ceil().max(1.0) as usize;
         let h = dt / steps as f64;
@@ -235,29 +232,25 @@ impl Airplane {
     fn step(&mut self, controls: &Controls, dt: f64, ground: &impl Fn(f64, f64) -> (f32, Vec3)) {
         let aero = self.calc_aero_state();
         let ground_effects = self.ground_effects(ground);
-        let mut defl = Deflections::from_controls(controls, self.control_limits);
+        let mut defl = self.deflections(controls);
         defl.elevator += self.tail_downwash_relief(&aero, ground_effects) / ELEVATOR_EFFECTIVENESS;
 
         self.move_flaps(dt);
         self.burn(controls.throttle as f64, aero.air_density, dt);
 
         // TODO: engine torque and P-factor
-        let gravity = DVec3::new(0.0, -9.81, 0.0) * self.mass_properties.kg;
-        let forces = self.calc_aero_forces(controls.throttle as f64, &aero, &defl);
-        let torque = self.calc_aero_moments(&aero, &defl);
-        let (wing_force, wing_torque) = self.calc_wing_forces(&aero, &defl, ground_effects);
+        let gravity = DVec3::new(0.0, -G, 0.0) * self.mass_properties.kg;
+        let (aero_force, aero_torque) =
+            self.aero_force_and_torque(controls.throttle as f64, &aero, &defl, ground_effects);
         let (ground_force, ground_torque, contact) =
             self.calc_ground_forces(controls.brakes as f64, ground);
         self.contact = self.contact.merge(contact);
 
-        let total = forces + wing_force + ground_force;
+        let total = aero_force + ground_force;
 
         self.update_slip_ball(total, dt);
         self.integrate_translation(total + gravity, dt);
-        self.integrate_rotation(
-            torque + wing_torque + ground_torque + self.cg_torque(total),
-            dt,
-        );
+        self.integrate_rotation(aero_torque + ground_torque + self.cg_torque(total), dt);
     }
 
     /// Run the flap motor to the target setting
@@ -290,11 +283,7 @@ impl Airplane {
                 *kg -= used * *kg / total_fuel_kg;
             }
         }
-        self.mass_properties = PlaneMassProperties::new(
-            &self.config,
-            &self.fuel_tank_masses,
-            &self.station_load_masses,
-        );
+        self.reweigh();
     }
 
     /// The power the engine makes at `throttle` in air of `density` [W]
@@ -346,6 +335,20 @@ impl Airplane {
             angle_of_attack,
             sideslip,
         }
+    }
+
+    fn aero_force_and_torque(
+        &self,
+        throttle: f64,
+        aero: &AeroState,
+        defl: &Deflections,
+        ground_effects: [GroundEffect; 2],
+    ) -> (DVec3, DVec3) {
+        let (wing_force, wing_torque) = self.calc_wing_forces(aero, defl, ground_effects);
+        (
+            self.calc_aero_forces(throttle, aero, defl) + wing_force,
+            self.calc_aero_moments(aero, defl) + wing_torque,
+        )
     }
 
     fn calc_aero_forces(&self, throttle: f64, aero: &AeroState, defl: &Deflections) -> DVec3 {
@@ -581,7 +584,7 @@ impl Airplane {
         ground: &impl Fn(f64, f64) -> (f32, Vec3),
     ) -> (DVec3, DVec3, GroundContact) {
         let mut touch = GroundContact::default();
-        let weight = self.mass_properties.kg * 9.81;
+        let weight = self.mass_properties.kg * G;
 
         // Springs that hold the plane up with wheel sag of squash, with the weight shared between the wheels
         let wheels = self
@@ -731,6 +734,55 @@ impl Airplane {
         )
     }
 
+    /// How far the controls deflect the surfaces, with the trim added to the stick [rad]
+    fn deflections(&self, controls: &Controls) -> Deflections {
+        let limits = self.control_limits;
+        Deflections {
+            elevator: -(controls.pitch + self.pitch_trim).clamp(-1.0, 1.0) as f64 * limits.x,
+            aileron: controls.roll as f64 * limits.y,
+            rudder: controls.yaw as f64 * limits.z,
+        }
+    }
+
+    pub fn trim_level(&mut self, throttle: f64) {
+        let level = self.orientation;
+        let weight = self.mass_properties.kg * G;
+        let (mut low, mut high) = TRIM_ATTITUDES;
+        for _ in 0..TRIM_SOLVE_STEPS {
+            let attitude = (low + high) / 2.0;
+            self.orientation = level * nalgebra_glm::quat_angle_axis(attitude, &DVec3::z());
+            self.trim_no_pitching(throttle);
+            if self.pitch_and_lift(throttle).1 < weight {
+                low = attitude;
+            } else {
+                high = attitude;
+            }
+        }
+    }
+
+    /// Find the trim that leaves the plane with no pitching moment
+    fn trim_no_pitching(&mut self, throttle: f64) {
+        let (mut low, mut high) = (-1.0, 1.0);
+        for _ in 0..TRIM_SOLVE_STEPS {
+            self.pitch_trim = (low + high) / 2.0;
+            if self.pitch_and_lift(throttle).0 < 0.0 {
+                low = self.pitch_trim;
+            } else {
+                high = self.pitch_trim;
+            }
+        }
+        self.pitch_trim = (low + high) / 2.0;
+    }
+
+    fn pitch_and_lift(&self, throttle: f64) -> (f64, f64) {
+        let aero = self.calc_aero_state();
+        let defl = self.deflections(&Controls::new());
+        let (force, torque) =
+            self.aero_force_and_torque(throttle, &aero, &defl, [GroundEffect::FREE_AIR; 2]);
+        let moment = torque + self.cg_torque(force);
+        (moment.z, force.y)
+    }
+
     /// Nose angle above the horizon [rad], + = nose up
     pub fn pitch(&self) -> f64 {
         let forward = nalgebra_glm::quat_rotate_vec3(&self.orientation, &vec3(1.0, 0.0, 0.0));
@@ -775,6 +827,11 @@ impl Airplane {
         Some((*f.detents.get(self.flap_lever)?, self.flaps * full))
     }
 
+    /// How far the trim is run, -1 full nose down to 1 full nose up
+    pub fn trim_fraction(&self) -> f32 {
+        self.pitch_trim / self.config.trim.limit
+    }
+
     /// What touched the ground during the last `update`, and how hard
     pub fn contact(&self) -> GroundContact {
         self.contact
@@ -802,6 +859,11 @@ impl Airplane {
 
     pub fn add_station_load(&mut self, station: usize, kg: f64) {
         self.station_load_masses[station] += kg;
+        self.reweigh();
+    }
+
+    /// Recalc the mass properties from the config, tanks, and stations
+    fn reweigh(&mut self) {
         self.mass_properties = PlaneMassProperties::new(
             &self.config,
             &self.fuel_tank_masses,
@@ -835,23 +897,22 @@ mod tests {
             AirplaneConfig::load("assets/planes/dash8.toml").expect("should be there"),
         );
         p.vel = local_vel; // identity orientation, so body == world
+        p.pitch_trim = 0.0; // the bare plane, not set up for takeoff
         p
     }
 
     fn moments(p: &Airplane, controls: &Controls) -> DVec3 {
         let aero = p.calc_aero_state();
-        let defl = Deflections::from_controls(controls, p.control_limits);
-        p.calc_aero_moments(&aero, &defl)
-            + p.calc_wing_forces(&aero, &defl, [GroundEffect::FREE_AIR; 2])
-                .1
+        let defl = p.deflections(controls);
+        p.aero_force_and_torque(0.0, &aero, &defl, [GroundEffect::FREE_AIR; 2])
+            .1
     }
 
     fn forces(p: &Airplane, controls: &Controls) -> DVec3 {
         let aero = p.calc_aero_state();
-        let defl = Deflections::from_controls(controls, p.control_limits);
-        p.calc_aero_forces(controls.throttle as f64, &aero, &defl)
-            + p.calc_wing_forces(&aero, &defl, [GroundEffect::FREE_AIR; 2])
-                .0
+        let defl = p.deflections(controls);
+        p.aero_force_and_torque(0.0, &aero, &defl, [GroundEffect::FREE_AIR; 2])
+            .0
     }
 
     #[test]
@@ -979,7 +1040,7 @@ mod tests {
         let roll = p
             .calc_wing_forces(
                 &p.calc_aero_state(),
-                &Deflections::from_controls(&Controls::new(), p.control_limits),
+                &p.deflections(&Controls::new()),
                 [GroundEffect::FREE_AIR; 2],
             )
             .1
@@ -1056,7 +1117,7 @@ mod tests {
         let mut c = Controls::new();
         c.throttle = 1.0;
         let aero = p.calc_aero_state();
-        let defl = Deflections::from_controls(&c, p.control_limits);
+        let defl = p.deflections(&c);
         let dry = p.calc_aero_forces(1.0, &aero, &defl);
         let idle = p.calc_aero_forces(0.0, &aero, &defl);
         assert!((dry - idle).norm() < 1e-9, "full throttle does nothing");
@@ -1083,7 +1144,7 @@ mod tests {
     fn ground_effect_adds_lift_and_cuts_drag() {
         let p = plane_at(vec3(40.0, -4.0, 0.0)); // flaring
         let aero = p.calc_aero_state();
-        let defl = Deflections::from_controls(&Controls::new(), p.control_limits);
+        let defl = p.deflections(&Controls::new());
         let skimming = GroundEffect::at(2.0, &p.config);
         let free = p
             .calc_wing_forces(&aero, &defl, [GroundEffect::FREE_AIR; 2])
@@ -1118,13 +1179,31 @@ mod tests {
         let p = plane_at(vec3(30.0, -3.0, 0.0)); // slow, nose up
         let aero = p.calc_aero_state();
         let skimming = GroundEffect::at(2.0, &p.config);
-        let mut defl = Deflections::from_controls(&Controls::new(), p.control_limits);
+        let mut defl = p.deflections(&Controls::new());
         let free_air = p.calc_aero_moments(&aero, &defl).z;
 
         defl.elevator += p.tail_downwash_relief(&aero, [skimming; 2]) / ELEVATOR_EFFECTIVENESS;
         assert!(
             p.calc_aero_moments(&aero, &defl).z < free_air,
             "less downwash on the tail"
+        );
+    }
+
+    #[test]
+    fn trimmed_for_level_flight_it_holds_its_height_hands_off() {
+        let mut p = plane_at(vec3(90.0, 0.0, 0.0));
+        p.trim_level(0.4);
+        let trim = p.pitch_trim;
+        let (moment, lift) = p.pitch_and_lift(0.4);
+        let weight = p.mass_properties.kg * G;
+        assert!(trim.abs() < 0.99, "the elevator can hold it, needed {trim}");
+        assert!(
+            moment.abs() < 1.0,
+            "the nose stays put, {moment} N*m left over"
+        );
+        assert!(
+            (lift - weight).abs() < 0.01 * weight,
+            "holds its height, {lift} N of {weight} N"
         );
     }
 }

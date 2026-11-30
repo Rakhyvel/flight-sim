@@ -78,7 +78,10 @@ const BRIEFING_TIME: f64 = 10.0;
 // - [x] good aero model
 //     - [x] wieselsberger ground effect w/ elevator downwash
 //     - [ ] engine torque and P-factor
+//     - [ ] cm_alpha_dot term
 // - [x] joystick
+//     - [ ] trim
+//     - [ ] wing leveler for big airplanes
 // - [x] better plane model
 //     - [x] c to free mouse orbit, and joystick hat
 //     - [x] z to zoom in along  where the plane is pointing
@@ -86,22 +89,23 @@ const BRIEFING_TIME: f64 = 10.0;
 //     - [x] mini map that's stylized like a real map
 //     - [ ] zoom in and out with [ and ]
 //     - [ ] make it more like an FMS, display the route name, range, ETE here, and let the player reprogram it
+//     - [ ] remove GS, RA, HDG. Move VS to PFD
 //     - [ ] able to drop a point of interest, might make hiker rescue easier, or maybe make it too easy?
 //     - [ ] water above sea level, I feel like _i_ can tell where there should be water, it's really flat and in a valley, so hopefully an algorithm can too
-//     - [ ] seamless flight between two regions' tiffs
+//     - [ ] seamless flight between two regions' tiffs, OR >=750km^2 maps
 //     - [ ] climate, so that AZ looks hot/dry, CA/CO look cool/dry, HI looks hot/wet. could probably just interpolate fixed city climate averages
 // - [ ] weather, wind, time of day
 //     - [x] distance haze, fog
 //     - [ ] Higher LOD shadow maps for the airplane, maybe cascading shadow maps
 //     - [ ] actual times of day that change in real time, affected by latitude and day of year
-//     - [ ] night time, stars, moon phase and light, runway point lights (needs big apricot lift)
+//     - [ ] night time, stars, moon phase and light, runway point lights (needs small support from apricot for multiple point lights?)
 //     - [x] atmospheric effects (golden hour, overcast skies, sunrise, sunset)
 //     - [ ] rain, wind, upwelling from mountains, actual raindrops when raining?
 //     - [ ] temperature affects air density
 //     - [ ] volumetric clouds that move with the wind and exist where they would exist
 //     - [x] water should look like water (reflection, refraction, waves, etc)
 //     - [x] terrain textures, not just a solid color (sat imagery?)
-//     - [ ] vegetation scatter based on the actual biomes designated by terrain_color (move biomes out to its own thing, so that vegetation and color read from it?)
+//     - [ ] vegetation/rock scatter based on the actual biomes designated by terrain_color (move biomes out to its own thing, so that vegetation and color read from it?)
 //     - [ ] prop blur
 //     - [ ] control surface deflection? wing flex?
 // - [x] camera jitter and g-force lag
@@ -122,6 +126,7 @@ const BRIEFING_TIME: f64 = 10.0;
 //     - [ ] keep approaches clear of terrain
 // - [ ] missions/scenarios
 //     - [x] load from toml, title, have desc, region, ToD, plane load out, waypoints, and landing objectives
+//     - [ ] use apricot modal instead of Notice, because Notice doens't do word wrapping!
 //     - [ ] custom/free-flight mission editor
 //     - [ ] scenario shuffle
 //     - [ ] start mid-air at lat/lon/alt and velocity (grand canyon J3 run!)
@@ -129,9 +134,11 @@ const BRIEFING_TIME: f64 = 10.0;
 //     - [ ] multi-leg landing scenarios
 //     - [x] specific debrief titles
 // - [ ] main menu
-//     - [ ] main menu should use a blurry rendering of some Sight baked to an HDR as the background
-//     - [ ] move delta-horizon's UI to apricot and use that (replace notices with modals)
-//     - [ ] lists scenarios
+//     - [x] main menu should use a blurry rendering of some Sight baked to an HDR as the background
+//     - [x] move delta-horizon's UI to apricot and use that (replace notices with modals)
+//     - [x] lists scenarios
+//     - [ ] arrow keys should select the next scenario down
+//     - [ ] estimated time for the scenarios
 // - [ ] pause menu (split up sim clock vs app clock)
 // - [ ] ability to configure joysticks and key bindings
 // - [ ] cockpit camera? idrc about this ngl
@@ -328,6 +335,7 @@ impl FlightSim {
                 );
                 self.plane.vel = vec3(strip.dir.x, 0.0, strip.dir.y) * speed_kt * MS_PER_KT;
                 self.controls.throttle = APPROACH_THROTTLE;
+                self.plane.trim_level(APPROACH_THROTTLE as f64);
                 true
             }
         };

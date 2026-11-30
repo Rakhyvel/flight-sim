@@ -22,6 +22,7 @@ prop_efficiency = 0.75
 field_length_m = 360.0
 
 control_limits = { elevator = 22.0, aileron = 18.0, rudder = 22.0 }
+trim = { rate = 0.1, limit = 0.4, takeoff = 0.1 }
 
 contacts = [
     # Mains on spring steel legs, a bit behind the center of gravity, 3.6 m apart

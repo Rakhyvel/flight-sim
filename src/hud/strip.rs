@@ -128,6 +128,7 @@ fn cells(data: &FlightData) -> Vec<Cell> {
             3,
         ),
     ]);
+    cells.push(trim(data));
     cells
 }
 
@@ -173,4 +174,16 @@ fn fuel(data: &FlightData) -> Cell {
         if left < LOW { ACCENT } else { TEXT },
         4,
     )
+}
+
+fn trim(data: &FlightData) -> Cell {
+    let percent = (data.trim * 100.0).round();
+    let value = if percent > 0.0 {
+        format!("UP{percent:.0}")
+    } else if percent < 0.0 {
+        format!("DN{:.0}", -percent)
+    } else {
+        "0".into()
+    };
+    cell("TRIM", value, if data.trimming { ACCENT } else { TEXT }, 5)
 }

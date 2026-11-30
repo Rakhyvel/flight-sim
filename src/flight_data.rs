@@ -25,6 +25,8 @@ pub struct FlightData {
     pub brakes: f32,
     /// Flap lever and actual flap position [deg]. None for planes without flaps
     pub flaps: Option<(f32, f32)>,
+    pub trim: f32,
+    pub trimming: bool,
 
     /// A point the plane is flying toward, relative to the floating origin. None when not moving
     pub flight_path_point: Option<Vec3>,
@@ -81,6 +83,8 @@ impl FlightData {
             flaps: plane
                 .flap_angles()
                 .map(|(lever, actual)| (lever as f32, actual as f32)),
+            trim: plane.trim_fraction(),
+            trimming: controls.trim_dir != 0.0,
             flight_path_point,
             nav: NavData::gather(plane, ground_speed, route),
             slip: plane.slip() as f32,

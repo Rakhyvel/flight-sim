@@ -8,7 +8,7 @@ use apricot::{
 use nalgebra_glm::{rotate_vec3, vec3, DQuat, DVec3};
 use sdl2::{joystick::HatState, keyboard::Scancode};
 
-use crate::{airplane::Airplane, world::RENDER_DISTANCE};
+use crate::{airplane::Airplane, control::TRIM_KEY, world::RENDER_DISTANCE};
 
 // Zoom
 const WIDE_FOV: f64 = FRAC_PI_4; // [rad]
@@ -122,10 +122,26 @@ impl ChaseCamera {
     fn steer_look(&mut self, input: &Input, mouse_look: bool, dt: f64) {
         let stick = input.joystick();
 
+        // Don't look around if we're trimming
+        let trimming = input.key_down(TRIM_KEY);
+        let hat = match stick {
+            Some(js) if !trimming => js.hat(0),
+            _ => HatState::Centered,
+        };
+
         // Adjust yaw and pitch based on joystick and arrow keys
-        let (hat_right, hat_up) = hat_direction(stick.map_or(HatState::Centered, |js| js.hat(0)));
-        let right = (hat_right + key_axis(input, Scancode::Left, Scancode::Right)).clamp(-1.0, 1.0);
-        let up = (hat_up + key_axis(input, Scancode::Down, Scancode::Up)).clamp(-1.0, 1.0);
+        let (hat_right, hat_up) = hat_direction(hat);
+        let (key_right, key_up) = if trimming {
+            (0.0, 0.0)
+        } else {
+            (
+                key_axis(input, Scancode::Left, Scancode::Right),
+                key_axis(input, Scancode::Down, Scancode::Up),
+            )
+        };
+
+        let right = (hat_right + key_right).clamp(-1.0, 1.0);
+        let up = (hat_up + key_up).clamp(-1.0, 1.0);
         self.look_yaw += right * LOOK_RATE * dt;
         self.look_pitch += up * LOOK_RATE * dt;
 
