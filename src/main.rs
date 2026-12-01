@@ -340,7 +340,7 @@ impl FlightSim {
                 let pos = vec3(spot.x, ground as f64 + height_ft * M_PER_FT, spot.y);
 
                 let runway_dir = vec3(strip.dir.x, 0.0, strip.dir.y);
-                let wind = self.weather.wind_at(pos);
+                let wind = self.weather.wind_at(pos, ground as f64);
                 let crosswind = wind - runway_dir * wind.dot(&runway_dir);
                 let speed = speed_kt * MS_PER_KT;
                 let air_vel = runway_dir
@@ -459,12 +459,17 @@ impl Scene for FlightSim {
             judge.update(&mut self.plane, dt);
         }
 
+        self.weather.update(dt);
+
         self.controls.update_input(&app.input, app.dt.as_secs_f32());
         self.plane.update(
             &self.controls,
             app.dt.as_secs_f64(),
             &|x, z| self.world.ground(x, z),
-            &|pos| self.weather.wind_at(pos),
+            &|pos| {
+                let (ground, _) = self.world.ground(pos.x, pos.z);
+                self.weather.wind_at(pos, ground as f64)
+            },
         );
         self.world.recenter(self.plane.pos);
         self.world
@@ -480,7 +485,9 @@ impl Scene for FlightSim {
             0.0
         };
 
-        let airspeed = (self.plane.vel - self.weather.wind_at(self.plane.pos)).norm();
+        let (ground, _) = self.world.ground(self.plane.pos.x, self.plane.pos.z);
+        let airspeed =
+            (self.plane.vel - self.weather.wind_at(self.plane.pos, ground as f64)).norm();
         let target_rpm = (power_rpm + airspeed * 6.0).min(2800.0);
         self.engine_rpm += (target_rpm - self.engine_rpm) * (1.5 * dt).min(1.0);
 

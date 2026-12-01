@@ -66,7 +66,7 @@ impl FlightData {
         route: &Route,
     ) -> Self {
         let (ground, _) = world.ground(plane.pos.x, plane.pos.z);
-        let airspeed = (plane.vel - weather.wind_at(plane.pos)).norm();
+        let airspeed = (plane.vel - weather.wind_at(plane.pos, ground as f64)).norm();
         let ground_speed = vec2(plane.vel.x, plane.vel.z).norm();
 
         const FLIGHT_PATH_MARKER_DISTANCE: f64 = 2000.0; // [m]
