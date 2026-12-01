@@ -149,19 +149,6 @@ impl Scenario {
         AirplaneConfig::load(&path).unwrap_or_else(|e| panic!("{path}: {e}"))
     }
 
-    // TODO: Also incorporate latitude and day of year
-    /// Get the direction toward the sun given the time of day
-    pub fn sun_direction(&self) -> Vec3 {
-        const NOON_TILT: f32 = 0.5; // [rad] how far south of straight up the noon sun sits
-        let arc = ((self.time_of_day - 6.0) / 12.0 * PI) as f32; // 0 at sunrise, pi at sunset
-        vec3(
-            arc.cos(),
-            arc.sin() * NOON_TILT.cos(),
-            arc.sin() * NOON_TILT.sin(),
-        )
-        .normalize()
-    }
-
     /// The title and description, for before the flight
     pub fn briefing(&self) -> Notice {
         Notice {
@@ -203,6 +190,19 @@ impl Scenario {
             .chain([format!("Land on {}", self.land)])
             .collect()
     }
+}
+
+// TODO: Also incorporate latitude and day of year
+/// Get the direction toward the sun given the time of day
+pub fn sun_direction(hours: f64) -> Vec3 {
+    const NOON_TILT: f32 = 0.5; // [rad] how far south of straight up the noon sun sits
+    let arc = ((hours - 6.0) / 12.0 * PI) as f32; // 0 at sunrise, pi at sunset
+    vec3(
+        arc.cos(),
+        arc.sin() * NOON_TILT.cos(),
+        arc.sin() * NOON_TILT.sin(),
+    )
+    .normalize()
 }
 
 pub fn list_scenarios(dir: &str) -> Vec<(String, Result<Scenario, String>)> {

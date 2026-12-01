@@ -27,7 +27,7 @@ use crate::{
     menu::Menu,
     minimap::Minimap,
     rescue::Rescue,
-    scenario::{Scenario, Start},
+    scenario::{sun_direction, Scenario, Start},
     tour::Tour,
     units::{MS_PER_KT, M_PER_FT, M_PER_NM},
     waypoint::{Route, Waypoint, WaypointKind},
@@ -72,6 +72,7 @@ mod weather;
 mod world;
 
 const LOADS_PER_FRAME: usize = 1;
+const SUN_STEP: f64 = 30.0;
 
 /// How long the briefing stays up [s]
 const BRIEFING_TIME: f64 = 10.0;
@@ -252,7 +253,7 @@ impl FlightSim {
         let scenario_path = scenario_path.to_string();
         let scenario = Scenario::load(&scenario_path);
 
-        let mut light = DirectionalLight::new(scenario.sun_direction(), 2048)?;
+        let mut light = DirectionalLight::new(sun_direction(scenario.time_of_day), 2048)?;
         light.frustum.shadow_distance = 150.0;
         app.renderer.set_light(Some(&light));
 
@@ -302,9 +303,6 @@ impl FlightSim {
             eprintln!("changing to {} needs a relaunch", scenario.region);
         }
         self.scenario = scenario;
-        self.light
-            .frustum
-            .set_direction(self.scenario.sun_direction());
         renderer.set_light(Some(&self.light));
         self.plane = Airplane::new(self.scenario.plane_config());
         self.weather = Weather::new(&self.scenario.weather);
@@ -460,6 +458,10 @@ impl Scene for FlightSim {
         if let Some(judge) = &mut self.judge {
             judge.update(&mut self.plane, dt);
         }
+
+        let shown_clock = (self.clock / SUN_STEP).floor() * SUN_STEP;
+        let hours = self.scenario.time_of_day + shown_clock / 3600.0;
+        self.light.frustum.set_direction(sun_direction(hours));
 
         self.weather.update(dt);
 
