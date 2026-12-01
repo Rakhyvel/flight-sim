@@ -63,6 +63,7 @@ c_side_rudder = 0.22
 cm_0 = 0.03
 cm_alpha = -2.1
 cm_q = -18.5
+cm_alpha_dot = -7.8
 cm_elevator = -2.0
 cl_beta = -0.12
 cl_aileron = 0.15

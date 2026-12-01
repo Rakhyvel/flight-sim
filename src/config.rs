@@ -140,6 +140,7 @@ pub struct StabilityDerivatives {
     pub cm_0: f64,
     pub cm_alpha: f64,
     pub cm_q: f64,
+    pub cm_alpha_dot: f64,
     pub cm_elevator: f64,
     // Roll
     pub cl_beta: f64,

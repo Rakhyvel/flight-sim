@@ -48,6 +48,8 @@ pub struct Airplane {
     pub pos: DVec3,
     /// World velocity of the plane [m/s]
     pub vel: DVec3,
+    /// World accel of the plane [m/s^2]
+    acc: DVec3,
     /// World orientation of the plane [rad]
     pub orientation: DQuat,
     /// Body-space angular velocity of the plan [rad/s]
@@ -78,6 +80,7 @@ struct AeroState {
     air_density: f64,
     dynamic_pressure: f64,
     angle_of_attack: f64,
+    angle_of_attack_rate: f64,
     sideslip: f64,
 }
 
@@ -155,6 +158,7 @@ impl Airplane {
         Self {
             pos: vec3(0.0, 40.0, 0.0),
             vel: vec3(55.0, 0.0, 0.0),
+            acc: vec3(55.0, 0.0, 0.0),
             orientation: DQuat::identity(),
             body_angular_velocity: vec3(0.0, 0.0, 0.0),
             flap_lever: 0,
@@ -202,6 +206,7 @@ impl Airplane {
     pub fn place(&mut self, pos: DVec3, heading: f64) {
         self.pos = pos;
         self.vel = DVec3::zeros();
+        self.acc = DVec3::zeros();
         self.body_angular_velocity = DVec3::zeros();
         self.orientation = nalgebra_glm::quat_angle_axis(FRAC_PI_2 - heading, &DVec3::y())
     }
@@ -328,11 +333,23 @@ impl Airplane {
             0.0
         };
 
+        // calculate the AoA rate
+        let local_accel = nalgebra_glm::quat_rotate_vec3(&inv_orientation, &self.acc)
+            - self.body_angular_velocity.cross(&local_velocity);
+        let v = local_velocity;
+        let pitch_plane_speed_sq = v.x * v.x + v.y * v.y;
+        let angle_of_attack_rate = if pitch_plane_speed_sq > 1.0 {
+            (v.y * local_accel.x - v.x * local_accel.y) / pitch_plane_speed_sq
+        } else {
+            0.0
+        };
+
         AeroState {
             air_density,
             speed,
             dynamic_pressure,
             angle_of_attack,
+            angle_of_attack_rate,
             sideslip,
         }
     }
@@ -553,6 +570,8 @@ impl Airplane {
         // Non-dimensional rates
         let q_hat = q * self.config.mean_chord / (2.0 * aero.speed);
         let r_hat = r * self.config.wingspan / (2.0 * aero.speed);
+        let alpha_rate_hat =
+            aero.angle_of_attack_rate * self.config.mean_chord / (2.0 * aero.speed);
 
         // Moment coeffs
         let d = &self.config.derivs;
@@ -561,6 +580,7 @@ impl Airplane {
             + self.flap(|f| f.delta_cm)
             + self.cm_from_alpha(alpha)
             + d.cm_q * q_hat
+            + d.cm_alpha_dot * alpha_rate_hat
             + d.cm_elevator * defl.elevator;
         let c_yaw = d.cn_beta * beta + d.cn_r * r_hat + d.cn_rudder * defl.rudder;
 
@@ -697,8 +717,8 @@ impl Airplane {
     }
 
     fn integrate_translation(&mut self, forces: DVec3, dt: f64) {
-        let accel = forces / self.mass_properties.kg;
-        self.vel += accel * dt;
+        self.acc = forces / self.mass_properties.kg;
+        self.vel += self.acc * dt;
         self.pos += self.vel * dt;
     }
 
@@ -1201,5 +1221,30 @@ mod tests {
             (lift - weight).abs() < 0.01 * weight,
             "holds its height, {lift} N of {weight} N"
         );
+    }
+
+    #[test]
+    fn a_rising_angle_of_attack_pitches_the_nose_down() {
+        let p = plane_at(vec3(60.0, -3.0, 0.0));
+        let defl = p.deflections(&Controls::new());
+        let mut aero = p.calc_aero_state();
+        let steady = p.calc_aero_moments(&aero, &defl).z;
+        aero.angle_of_attack_rate = 0.5;
+        assert!(p.calc_aero_moments(&aero, &defl).z < steady);
+    }
+
+    #[test]
+    fn a_trimmed_start_isnt_kicked_on_its_first_frame() {
+        let mut p = Airplane::new(
+            AirplaneConfig::load("assets/planes/cessna172.toml").expect("should be there"),
+        );
+        p.place(vec3(0.0, 300.0, 0.0), 0.0);
+        p.vel = vec3(0.0, 0.0, -36.0); // north, the way it faces
+        p.trim_level(0.4);
+        let mut c = Controls::new();
+        c.throttle = 0.4;
+        p.update(&c, 1.0 / 60.0, &|_, _| (0.0, Vec3::y()));
+        let q = p.body_angular_velocity.z;
+        assert!(q.abs() < 0.01, "pitching at {q} rad/s");
     }
 }
