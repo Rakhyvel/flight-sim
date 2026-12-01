@@ -112,5 +112,5 @@ void main() {
         result = mix(result, far, edge);
     }
 
-    color = vec4(tonemap(result), 1.0);
+    color = vec4(tonemap(result, l), 1.0);
 }

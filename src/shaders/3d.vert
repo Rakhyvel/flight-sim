@@ -23,6 +23,7 @@ out vec3 v_sky_up; // light from the whole sky above ehre
 out vec3 v_haze_r; // haze between here and the camera
 out vec3 v_haze_m; // mie
 out vec3 v_haze_trans; // how much of the surface shows through it
+out vec3 v_haze_ms; // light bounced more than once
 
 const float CAMERA_FAR = 150000.0; // keep in sync with world.rs
 
@@ -59,12 +60,12 @@ void main() {
     // Haze between here and the camera
     v_haze_r = vec3(0.0);
     v_haze_m = vec3(0.0);
+    v_haze_ms = vec3(0.0);
     v_haze_trans = vec3(1.0);
     vec3 view = curved.xyz - u_camera_pos;
     float dist = length(view);
-    scatter_sums(u_camera_pos.y, view / dist, l, air_distance(dist), 6, v_haze_r, v_haze_m, v_haze_trans);
+    scatter_sums(u_camera_pos.y, view / dist, l, air_distance(dist), 6, v_haze_r, v_haze_m, v_haze_ms, v_haze_trans);
 
     v_sun = sun_light(world_pos.y, l);
-    vec3 unused;
-    v_sky_up = scatter(world_pos.y, vec3(0.0, 1.0, 0.0), l, 1e12, 4, unused);
+    v_sky_up = sky_light(world_pos.y, l) + NIGHT_GLOW;
 }

@@ -17,5 +17,5 @@ void main() {
     float disk = smoothstep(0.99994, 0.99997, dot(dir, sun));
     sky += disk * sun_light(u_camera_pos.y, sun) * 40.0;
 
-    color = vec4(tonemap(sky), 1.0);
+    color = vec4(tonemap(sky, sun), 1.0);
 }

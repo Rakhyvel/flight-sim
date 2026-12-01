@@ -12,6 +12,7 @@ void main() {
     vec3 trans;
     vec3 sky = scatter(u_lut_altitude, dir, sun, 1e12, 16, trans);
     sky += trans * sea_beyond(u_lut_altitude, dir, sun); // below the horizon the ray ends at the sea
+    sky += NIGHT_GLOW;
 
     color = vec4(sky, 1.0);
 }

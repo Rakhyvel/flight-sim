@@ -72,7 +72,7 @@ mod weather;
 mod world;
 
 const LOADS_PER_FRAME: usize = 1;
-const SUN_STEP: f64 = 30.0;
+const SUN_STEP_SECS: f64 = 15.0;
 
 /// How long the briefing stays up [s]
 const BRIEFING_TIME: f64 = 10.0;
@@ -81,7 +81,7 @@ const BRIEFING_TIME: f64 = 10.0;
 // - [x] good aero model
 //     - [x] wieselsberger ground effect w/ elevator downwash
 //     - [ ] engine torque and P-factor
-//     - [ ] cm_alpha_dot term
+//     - [x] cm_alpha_dot term
 // - [x] joystick
 //     - [x] trim
 //     - [ ] wing leveler for big airplanes
@@ -94,6 +94,7 @@ const BRIEFING_TIME: f64 = 10.0;
 //     - [ ] make it more like an FMS, display the route name, range, ETE here, and let the player reprogram it
 //     - [ ] remove GS, RA, HDG. Move VS to PFD
 //     - [ ] able to drop a point of interest, might make hiker rescue easier, or maybe make it too easy?
+//     - [ ] show the search radius for rescues on the map too
 //     - [ ] water above sea level, I feel like _i_ can tell where there should be water, it's really flat and in a valley, so hopefully an algorithm can too
 //     - [ ] seamless flight between two regions' tiffs, OR >=750km^2 maps
 //     - [ ] climate, so that AZ looks hot/dry, CA/CO look cool/dry, HI looks hot/wet. could probably just interpolate fixed city climate averages
@@ -101,11 +102,12 @@ const BRIEFING_TIME: f64 = 10.0;
 // - [ ] weather, wind, time of day
 //     - [x] distance haze, fog
 //     - [ ] Higher LOD shadow maps for the airplane, maybe cascading shadow maps
-//     - [ ] actual times of day that change in real time, affected by latitude and day of year
+//     - [x] actual times of day that change in real time
+//     - [ ] sun path determined by actual latitude and day of year
 //     - [ ] night time, stars, moon phase and light, runway point lights (needs small support from apricot for multiple point lights?)
 //     - [x] atmospheric effects (golden hour, overcast skies, sunrise, sunset)
 //     - [ ] rain, wind, upwelling from mountains, actual raindrops when raining?
-//     - [ ] temperature affects air density
+//     - [x] temperature affects air density
 //     - [ ] volumetric clouds that move with the wind and exist where they would exist
 //     - [x] water should look like water (reflection, refraction, waves, etc)
 //     - [x] terrain textures, not just a solid color (sat imagery?)
@@ -459,8 +461,8 @@ impl Scene for FlightSim {
             judge.update(&mut self.plane, dt);
         }
 
-        let shown_clock = (self.clock / SUN_STEP).floor() * SUN_STEP;
-        let hours = self.scenario.time_of_day + shown_clock / 3600.0;
+        let shown_clock = (self.clock / SUN_STEP_SECS).floor() * SUN_STEP_SECS;
+        let hours = self.scenario.time_of_day + shown_clock / 360.0;
         self.light.frustum.set_direction(sun_direction(hours));
 
         self.weather.update(dt);

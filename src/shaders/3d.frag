@@ -15,6 +15,7 @@ in vec3 v_sky_up;
 in vec3 v_haze_r; // haze between here and the camera
 in vec3 v_haze_m; // mie
 in vec3 v_haze_trans; // how much of the surface shows through it
+in vec3 v_haze_ms;
 
 out vec4 color;
 
@@ -61,7 +62,7 @@ void main() {
 
     // Dim far away surfaces and add air
     vec3 view_dir = normalize(v_world_pos - u_camera_pos); // flat is close enough for the sun's glow
-    vec3 inscatter = scatter_light(v_haze_r, v_haze_m, view_dir, l);
+    vec3 inscatter = scatter_light(v_haze_r, v_haze_m, v_haze_ms, view_dir, l);
 
-    color = vec4(tonemap(lit * v_haze_trans + inscatter), base.a);
+    color = vec4(tonemap(lit * v_haze_trans + inscatter, l), base.a);
 }

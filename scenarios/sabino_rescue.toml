@@ -3,7 +3,7 @@ description = """
 Two hikers are overdue near Sabino Canyon. They've laid out an orange signal panel somewhere flat. Find them, land beside it, and fly them to Tucson International runway 22."""
 region = "Tucson"
 plane = "cessna172"
-time_of_day = 16.5 # the light's going
+time_of_day = 17.0 # the light's going
 fuel_fraction = 0.5
 land = "KTUS 22"
 
@@ -22,7 +22,7 @@ kg_per_hiker = 75
 station = "rear seats"
 
 [weather]
-wind_kt = 3
+wind_kt = 0
 wind_from_deg = 250
-gust_kt = 1
+gust_kt = 0
 temp_c = 35.0
