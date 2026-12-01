@@ -340,7 +340,8 @@ impl FlightSim {
                 let pos = vec3(spot.x, ground as f64 + height_ft * M_PER_FT, spot.y);
 
                 let runway_dir = vec3(strip.dir.x, 0.0, strip.dir.y);
-                let wind = self.weather.wind_at(pos, ground as f64);
+                let air = self.weather.air_at(pos, ground as f64);
+                let wind = air.wind;
                 let crosswind = wind - runway_dir * wind.dot(&runway_dir);
                 let speed = speed_kt * MS_PER_KT;
                 let air_vel = runway_dir
@@ -350,7 +351,7 @@ impl FlightSim {
                 self.plane.place(pos, air_vel.x.atan2(-air_vel.z));
                 self.plane.vel = air_vel + wind;
                 self.controls.throttle = APPROACH_THROTTLE;
-                self.plane.trim_level(APPROACH_THROTTLE as f64, wind);
+                self.plane.trim_level(APPROACH_THROTTLE as f64, air);
 
                 true
             }
@@ -386,6 +387,7 @@ impl FlightSim {
                 &self.plane,
                 &self.scenario.land,
                 &|x, z| self.world.ground(x, z),
+                &self.weather,
                 &mut rand::thread_rng(),
             )
             .unwrap_or_else(|e| panic!("{}: {e}", self.scenario_path));
@@ -468,7 +470,7 @@ impl Scene for FlightSim {
             &|x, z| self.world.ground(x, z),
             &|pos| {
                 let (ground, _) = self.world.ground(pos.x, pos.z);
-                self.weather.wind_at(pos, ground as f64)
+                self.weather.air_at(pos, ground as f64)
             },
         );
         self.world.recenter(self.plane.pos);

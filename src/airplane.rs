@@ -9,10 +9,10 @@ use crate::{
     config::{AirplaneConfig, ContactKind, FlapConfig},
     control::Controls,
     mass::PlaneMassProperties,
+    units::{G, SEA_LEVEL_AIR_DENSITY},
+    weather::Air,
 };
 
-/// Grav accel constant [m/s^2]
-const G: f64 = 9.81;
 /// How much stiffer the airframe is than the tires (?)
 const AIRFRAME_STIFFNESS: f64 = 4.0;
 /// Tire sideways friction coeff
@@ -35,8 +35,6 @@ const POST_STALL_PITCH_STABILITY: f64 = 0.3;
 const IDLE_THROTTLE: f64 = 0.07;
 /// How much the elevator turns the tail's lift compared to tilting the whole stabilizer (tau)
 const ELEVATOR_EFFECTIVENESS: f64 = 0.5;
-
-pub const SEA_LEVEL_AIR_DENSITY: f64 = 1.225;
 
 // Auto-trim solver
 const TRIM_ATTITUDES: (f64, f64) = (-0.1, 0.3); // [rad] nose attitudes searched
@@ -218,7 +216,7 @@ impl Airplane {
         controls: &Controls,
         dt: f64,
         ground: &impl Fn(f64, f64) -> (f32, Vec3),
-        wind: &impl Fn(DVec3) -> DVec3,
+        air: &impl Fn(DVec3) -> Air,
     ) {
         self.contact = GroundContact::default();
 
@@ -233,7 +231,7 @@ impl Airplane {
         let steps = (dt / MAX_PHYSICS_STEP).ceil().max(1.0) as usize;
         let h = dt / steps as f64;
         for _ in 0..steps {
-            self.step(controls, h, ground, wind);
+            self.step(controls, h, ground, air);
         }
     }
 
@@ -242,9 +240,9 @@ impl Airplane {
         controls: &Controls,
         dt: f64,
         ground: &impl Fn(f64, f64) -> (f32, Vec3),
-        wind: &impl Fn(DVec3) -> DVec3,
+        air: &impl Fn(DVec3) -> Air,
     ) {
-        let aero = self.calc_aero_state(wind(self.pos));
+        let aero = self.calc_aero_state(air(self.pos));
         let ground_effects = self.ground_effects(ground);
         let mut defl = self.deflections(controls);
         defl.elevator += self.tail_downwash_relief(&aero, ground_effects) / ELEVATOR_EFFECTIVENESS;
@@ -325,12 +323,11 @@ impl Airplane {
             .map_or(0.0, |f| effect(f) * self.flaps)
     }
 
-    fn calc_aero_state(&self, wind: DVec3) -> AeroState {
-        let air_velocity = self.vel - wind;
+    fn calc_aero_state(&self, air: Air) -> AeroState {
+        let air_velocity = self.vel - air.wind;
         let speed = air_velocity.norm();
 
-        let air_density = air_density(self.pos.y);
-        let dynamic_pressure = 0.5 * air_density * speed * speed;
+        let dynamic_pressure = 0.5 * air.density * speed * speed;
 
         // Transform velocity into local body-space
         let inv_orientation = nalgebra_glm::quat_inverse(&self.orientation);
@@ -355,7 +352,7 @@ impl Airplane {
         };
 
         AeroState {
-            air_density,
+            air_density: air.density,
             body_velocity: local_velocity,
             speed,
             dynamic_pressure,
@@ -769,15 +766,15 @@ impl Airplane {
         }
     }
 
-    pub fn trim_level(&mut self, throttle: f64, wind: DVec3) {
+    pub fn trim_level(&mut self, throttle: f64, air: Air) {
         let level = self.orientation;
         let weight = self.mass_properties.kg * G;
         let (mut low, mut high) = TRIM_ATTITUDES;
         for _ in 0..TRIM_SOLVE_STEPS {
             let attitude = (low + high) / 2.0;
             self.orientation = level * nalgebra_glm::quat_angle_axis(attitude, &DVec3::z());
-            self.trim_no_pitching(throttle, wind);
-            if self.pitch_and_lift(throttle, wind).1 < weight {
+            self.trim_no_pitching(throttle, air);
+            if self.pitch_and_lift(throttle, air).1 < weight {
                 low = attitude;
             } else {
                 high = attitude;
@@ -786,11 +783,11 @@ impl Airplane {
     }
 
     /// Find the trim that leaves the plane with no pitching moment
-    fn trim_no_pitching(&mut self, throttle: f64, wind: DVec3) {
+    fn trim_no_pitching(&mut self, throttle: f64, air: Air) {
         let (mut low, mut high) = (-1.0, 1.0);
         for _ in 0..TRIM_SOLVE_STEPS {
             self.pitch_trim = (low + high) / 2.0;
-            if self.pitch_and_lift(throttle, wind).0 < 0.0 {
+            if self.pitch_and_lift(throttle, air).0 < 0.0 {
                 low = self.pitch_trim;
             } else {
                 high = self.pitch_trim;
@@ -799,8 +796,8 @@ impl Airplane {
         self.pitch_trim = (low + high) / 2.0;
     }
 
-    fn pitch_and_lift(&self, throttle: f64, wind: DVec3) -> (f64, f64) {
-        let aero = self.calc_aero_state(wind);
+    fn pitch_and_lift(&self, throttle: f64, air: Air) -> (f64, f64) {
+        let aero = self.calc_aero_state(air);
         let defl = self.deflections(&Controls::new());
         let (force, torque) =
             self.aero_force_and_torque(throttle, &aero, &defl, [GroundEffect::FREE_AIR; 2]);
@@ -907,12 +904,6 @@ fn friction(v: DVec3, mu: f64, normal_force: f64) -> DVec3 {
     -v * (mu * normal_force / v.norm().max(SLIP_SPEED))
 }
 
-/// Air density at `altitude` above sea level [kg/m^3]
-pub fn air_density(altitude: f64) -> f64 {
-    // TODO: Calc with temp too
-    SEA_LEVEL_AIR_DENSITY * (-altitude / 8500.0).exp()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -926,15 +917,22 @@ mod tests {
         p
     }
 
+    fn still_air() -> Air {
+        Air {
+            wind: DVec3::zeros(),
+            density: SEA_LEVEL_AIR_DENSITY,
+        }
+    }
+
     fn moments(p: &Airplane, controls: &Controls) -> DVec3 {
-        let aero = p.calc_aero_state(DVec3::zeros());
+        let aero = p.calc_aero_state(still_air());
         let defl = p.deflections(controls);
         p.aero_force_and_torque(0.0, &aero, &defl, [GroundEffect::FREE_AIR; 2])
             .1
     }
 
     fn forces(p: &Airplane, controls: &Controls) -> DVec3 {
-        let aero = p.calc_aero_state(DVec3::zeros());
+        let aero = p.calc_aero_state(still_air());
         let defl = p.deflections(controls);
         p.aero_force_and_torque(0.0, &aero, &defl, [GroundEffect::FREE_AIR; 2])
             .0
@@ -962,7 +960,7 @@ mod tests {
     fn sideslip_from_right_yaws_nose_right_and_rolls_left() {
         // Moving partly to the right means air comes from the right so beta > 0
         let p = plane_at(vec3(55.0, 0.0, 5.0));
-        assert!(p.calc_aero_state(DVec3::zeros()).sideslip > 0.0);
+        assert!(p.calc_aero_state(still_air()).sideslip > 0.0);
         let m = moments(&p, &Controls::new());
         assert!(
             m.y < 0.0,
@@ -990,7 +988,7 @@ mod tests {
     fn higher_aoa_pitches_nose_down() {
         // alpha is about +5 deg, air coming from below
         let p = plane_at(vec3(55.0, -4.8, 0.0));
-        assert!(p.calc_aero_state(DVec3::zeros()).angle_of_attack > 0.0);
+        assert!(p.calc_aero_state(still_air()).angle_of_attack > 0.0);
         let m = moments(&p, &Controls::new());
         assert!(m.z < 0.0);
     }
@@ -1064,7 +1062,7 @@ mod tests {
         p.body_angular_velocity = vec3(0.2, 0.0, 0.0); // rolling right
         let roll = p
             .calc_wing_forces(
-                &p.calc_aero_state(DVec3::zeros()),
+                &p.calc_aero_state(still_air()),
                 &p.deflections(&Controls::new()),
                 [GroundEffect::FREE_AIR; 2],
             )
@@ -1112,7 +1110,7 @@ mod tests {
         let mut c = Controls::new();
         c.flap_step = 1;
         for _ in 0..20 {
-            p.update(&c, 0.01, &|_, _| (-1000.0, Vec3::y()), &|_| DVec3::zeros());
+            p.update(&c, 0.01, &|_, _| (-1000.0, Vec3::y()), &|_| still_air());
         }
         let detents = p.config.flaps.as_ref().unwrap().detents.len();
         assert_eq!(p.flap_lever, detents - 1);
@@ -1141,7 +1139,7 @@ mod tests {
         p.load(0.0, &HashMap::new()).unwrap();
         let mut c = Controls::new();
         c.throttle = 1.0;
-        let aero = p.calc_aero_state(DVec3::zeros());
+        let aero = p.calc_aero_state(still_air());
         let defl = p.deflections(&c);
         let dry = p.calc_aero_forces(1.0, &aero, &defl);
         let idle = p.calc_aero_forces(0.0, &aero, &defl);
@@ -1168,7 +1166,7 @@ mod tests {
     #[test]
     fn ground_effect_adds_lift_and_cuts_drag() {
         let p = plane_at(vec3(40.0, -4.0, 0.0)); // flaring
-        let aero = p.calc_aero_state(DVec3::zeros());
+        let aero = p.calc_aero_state(still_air());
         let defl = p.deflections(&Controls::new());
         let skimming = GroundEffect::at(2.0, &p.config);
         let free = p
@@ -1202,7 +1200,7 @@ mod tests {
     #[test]
     fn nose_drops_into_ground_effect() {
         let p = plane_at(vec3(30.0, -3.0, 0.0)); // slow, nose up
-        let aero = p.calc_aero_state(DVec3::zeros());
+        let aero = p.calc_aero_state(still_air());
         let skimming = GroundEffect::at(2.0, &p.config);
         let mut defl = p.deflections(&Controls::new());
         let free_air = p.calc_aero_moments(&aero, &defl).z;
@@ -1217,9 +1215,9 @@ mod tests {
     #[test]
     fn trimmed_for_level_flight_it_holds_its_height_hands_off() {
         let mut p = plane_at(vec3(90.0, 0.0, 0.0));
-        p.trim_level(0.4, DVec3::zeros());
+        p.trim_level(0.4, still_air());
         let trim = p.pitch_trim;
-        let (moment, lift) = p.pitch_and_lift(0.4, DVec3::zeros());
+        let (moment, lift) = p.pitch_and_lift(0.4, still_air());
         let weight = p.mass_properties.kg * G;
         assert!(trim.abs() < 0.99, "the elevator can hold it, needed {trim}");
         assert!(
@@ -1236,7 +1234,7 @@ mod tests {
     fn a_rising_angle_of_attack_pitches_the_nose_down() {
         let p = plane_at(vec3(60.0, -3.0, 0.0));
         let defl = p.deflections(&Controls::new());
-        let mut aero = p.calc_aero_state(DVec3::zeros());
+        let mut aero = p.calc_aero_state(still_air());
         let steady = p.calc_aero_moments(&aero, &defl).z;
         aero.angle_of_attack_rate = 0.5;
         assert!(p.calc_aero_moments(&aero, &defl).z < steady);
@@ -1249,20 +1247,21 @@ mod tests {
         );
         p.place(vec3(0.0, 300.0, 0.0), 0.0);
         p.vel = vec3(0.0, 0.0, -36.0); // north, the way it faces
-        p.trim_level(0.4, DVec3::zeros());
+        p.trim_level(0.4, still_air());
         let mut c = Controls::new();
         c.throttle = 0.4;
-        p.update(&c, 1.0 / 60.0, &|_, _| (0.0, Vec3::y()), &|_| {
-            DVec3::zeros()
-        });
+        p.update(&c, 1.0 / 60.0, &|_, _| (0.0, Vec3::y()), &|_| still_air());
         let q = p.body_angular_velocity.z;
         assert!(q.abs() < 0.01, "pitching at {q} rad/s");
     }
 
     #[test]
     fn a_headwind_is_the_same_as_flying_through_still_air() {
-        let flying = plane_at(vec3(50.0, -2.0, 0.0)).calc_aero_state(DVec3::zeros());
-        let parked = plane_at(DVec3::zeros()).calc_aero_state(vec3(-50.0, 2.0, 0.0));
+        let flying = plane_at(vec3(50.0, -2.0, 0.0)).calc_aero_state(still_air());
+        let parked = plane_at(DVec3::zeros()).calc_aero_state(Air {
+            wind: vec3(-50.0, 2.0, 0.0),
+            ..still_air()
+        });
         assert_eq!(flying.speed, parked.speed);
         assert_eq!(flying.angle_of_attack, parked.angle_of_attack);
         assert_eq!(flying.sideslip, parked.sideslip);

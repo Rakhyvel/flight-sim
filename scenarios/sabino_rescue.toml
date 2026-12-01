@@ -20,3 +20,9 @@ clearing_length_m = 300
 num_hikers = 2
 kg_per_hiker = 75
 station = "rear seats"
+
+[weather]
+wind_kt = 3
+wind_from_deg = 250
+gust_kt = 1
+temp_c = 35.0

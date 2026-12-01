@@ -4,10 +4,12 @@ use nalgebra_glm::{vec2, vec3, DVec2, DVec3, Vec3, Vec4};
 use rand::Rng;
 
 use crate::{
-    airplane::{air_density, Airplane, SEA_LEVEL_AIR_DENSITY},
+    airplane::Airplane,
     hud::{Mood, Notice},
     judge::{DebriefRow, Grade, Marker, Objective},
     scenario::RescueSetup,
+    units::SEA_LEVEL_AIR_DENSITY,
+    weather::Weather,
 };
 
 // Find somewhere to land
@@ -58,6 +60,7 @@ impl Rescue {
         plane: &Airplane,
         destination: &str,
         ground: &impl Fn(f64, f64) -> (f32, Vec3),
+        weather: &Weather,
         rng: &mut impl Rng,
     ) -> Result<Self, String> {
         let station = plane
@@ -65,13 +68,20 @@ impl Rescue {
             .ok_or_else(|| format!("the plane has no station {}", setup.station))?;
 
         let sea_level_length = setup.clearing_length_m.unwrap_or(plane.field_length());
-        let clearing = find_clearing(area, setup.search_radius_m, sea_level_length, ground, rng)
-            .ok_or_else(|| {
-                format!(
-                    "nowhere flat within {:.0}m of {}",
-                    setup.search_radius_m, setup.area
-                )
-            })?;
+        let clearing = find_clearing(
+            area,
+            setup.search_radius_m,
+            sea_level_length,
+            ground,
+            weather,
+            rng,
+        )
+        .ok_or_else(|| {
+            format!(
+                "nowhere flat within {:.0}m of {}",
+                setup.search_radius_m, setup.area
+            )
+        })?;
 
         // figure out where the hikers actually stand
         let end = if rng.gen::<bool>() {
@@ -193,6 +203,7 @@ fn find_clearing(
     radius: f64,
     sea_level_length: f64,
     ground: &impl Fn(f64, f64) -> (f32, Vec3),
+    weather: &Weather,
     rng: &mut impl Rng,
 ) -> Option<Clearing> {
     (0..CLEARING_TRIES).find_map(|_| {
@@ -203,7 +214,7 @@ fn find_clearing(
         let dir = vec2(heading.cos(), heading.sin());
 
         let (height, _) = ground(middle.x, middle.y);
-        let thin_air = SEA_LEVEL_AIR_DENSITY / air_density(height as f64);
+        let thin_air = SEA_LEVEL_AIR_DENSITY / weather.density_at(height as f64);
         let length = sea_level_length * thin_air * thin_air;
 
         is_clear(middle, dir, length, ground).then_some(Clearing {
@@ -240,6 +251,8 @@ fn is_clear(
 mod tests {
     use rand::{rngs::StdRng, SeedableRng};
 
+    use crate::scenario::WeatherConfig;
+
     use super::*;
 
     /// Flat at 100 m east of x = 1000, a steep slope west of it
@@ -255,8 +268,15 @@ mod tests {
     fn clearings_are_on_the_flat() {
         let mut rng = StdRng::seed_from_u64(1);
         for _ in 0..20 {
-            let clearing = find_clearing(vec2(1000.0, 0.0), 2000.0, 300.0, &ground, &mut rng)
-                .expect("half the disc is flat");
+            let clearing = find_clearing(
+                vec2(1000.0, 0.0),
+                2000.0,
+                300.0,
+                &ground,
+                &Weather::new(&WeatherConfig::default()),
+                &mut rng,
+            )
+            .expect("half the disc is flat");
             let half = clearing.dir * clearing.length / 2.0;
             for end in [clearing.middle - half, clearing.middle + half] {
                 assert!(end.x > 1000.0, "an end of the strip is on the slope");
@@ -267,6 +287,14 @@ mod tests {
     #[test]
     fn no_clearing_on_a_mountainside() {
         let mut rng = StdRng::seed_from_u64(1);
-        assert!(find_clearing(vec2(-5000.0, 0.0), 1000.0, 300.0, &ground, &mut rng).is_none());
+        assert!(find_clearing(
+            vec2(-5000.0, 0.0),
+            1000.0,
+            300.0,
+            &ground,
+            &Weather::new(&WeatherConfig::default()),
+            &mut rng
+        )
+        .is_none());
     }
 }
