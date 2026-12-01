@@ -31,6 +31,7 @@ use crate::{
     tour::Tour,
     units::{MS_PER_KT, M_PER_FT, M_PER_NM},
     waypoint::{Route, Waypoint, WaypointKind},
+    weather::Weather,
     world::{World, RENDER_DISTANCE},
 };
 
@@ -67,6 +68,7 @@ mod tiles;
 mod tour;
 mod units;
 mod waypoint;
+mod weather;
 mod world;
 
 const LOADS_PER_FRAME: usize = 1;
@@ -169,6 +171,7 @@ struct FlightSim {
     atmosphere: Atmosphere,
 
     world: World,
+    weather: Weather,
 
     hud: Hud,
     minimap: Minimap,
@@ -269,6 +272,7 @@ impl FlightSim {
             engine_rpm: 700.0,
             engine_sound: app.audio.start_synth(EngineSound::new()),
             world,
+            weather: Weather::new(&scenario.weather),
             hud: Hud::new(&app.renderer)?,
             minimap: Minimap::new(&app.renderer)?,
             water_program,
@@ -303,6 +307,7 @@ impl FlightSim {
             .set_direction(self.scenario.sun_direction());
         renderer.set_light(Some(&self.light));
         self.plane = Airplane::new(self.scenario.plane_config());
+        self.weather = Weather::new(&self.scenario.weather);
         self.plane
             .load(self.scenario.fuel_fraction, &self.scenario.station_loads)
             .unwrap_or_else(|e| panic!("{}: {e}", self.scenario_path));
@@ -332,13 +337,21 @@ impl FlightSim {
             } => {
                 let spot = strip.threshold - strip.dir * distance_nm * M_PER_NM;
                 let (ground, _) = self.world.ground(strip.threshold.x, strip.threshold.y);
-                self.plane.place(
-                    vec3(spot.x, ground as f64 + height_ft * M_PER_FT, spot.y),
-                    strip.heading(),
-                );
-                self.plane.vel = vec3(strip.dir.x, 0.0, strip.dir.y) * speed_kt * MS_PER_KT;
+                let pos = vec3(spot.x, ground as f64 + height_ft * M_PER_FT, spot.y);
+
+                let runway_dir = vec3(strip.dir.x, 0.0, strip.dir.y);
+                let wind = self.weather.wind_at(pos);
+                let crosswind = wind - runway_dir * wind.dot(&runway_dir);
+                let speed = speed_kt * MS_PER_KT;
+                let air_vel = runway_dir
+                    * (speed * speed - crosswind.norm_squared()).max(0.0).sqrt()
+                    - crosswind; // nose into the crosswind so the ground track stays on the centerline
+
+                self.plane.place(pos, air_vel.x.atan2(-air_vel.z));
+                self.plane.vel = air_vel + wind;
                 self.controls.throttle = APPROACH_THROTTLE;
-                self.plane.trim_level(APPROACH_THROTTLE as f64);
+                self.plane.trim_level(APPROACH_THROTTLE as f64, wind);
+
                 true
             }
         };
@@ -447,10 +460,12 @@ impl Scene for FlightSim {
         }
 
         self.controls.update_input(&app.input, app.dt.as_secs_f32());
-        self.plane
-            .update(&self.controls, app.dt.as_secs_f64(), &|x, z| {
-                self.world.ground(x, z)
-            });
+        self.plane.update(
+            &self.controls,
+            app.dt.as_secs_f64(),
+            &|x, z| self.world.ground(x, z),
+            &|pos| self.weather.wind_at(pos),
+        );
         self.world.recenter(self.plane.pos);
         self.world
             .update(&app.renderer, self.plane.pos, LOADS_PER_FRAME);
@@ -464,13 +479,15 @@ impl Scene for FlightSim {
         } else {
             0.0
         };
-        let target_rpm = (power_rpm + self.plane.vel.norm() * 6.0).min(2800.0);
+
+        let airspeed = (self.plane.vel - self.weather.wind_at(self.plane.pos)).norm();
+        let target_rpm = (power_rpm + airspeed * 6.0).min(2800.0);
         self.engine_rpm += (target_rpm - self.engine_rpm) * (1.5 * dt).min(1.0);
 
         let (rpm, throttle, airspeed) = (
             self.engine_rpm,
             if running { self.controls.throttle } else { 0.0 },
-            self.plane.vel.norm(),
+            airspeed,
         );
         if let Some(sound) = &mut self.engine_sound {
             sound.with(|e| {
@@ -576,7 +593,13 @@ impl Scene for FlightSim {
         // Draw the sky, after everything else 3d
         renderer.draw_sky(self.light.direction());
 
-        let data = FlightData::gather(&self.plane, &self.controls, &self.world, &self.route);
+        let data = FlightData::gather(
+            &self.plane,
+            &self.controls,
+            &self.world,
+            &self.weather,
+            &self.route,
+        );
         let notice = match self.judge.as_ref().and_then(Judge::debrief) {
             Some(debrief) => Some(debrief),
             None if self.clock < BRIEFING_TIME => Some(self.scenario.briefing()),

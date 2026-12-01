@@ -11,3 +11,9 @@ kind = "final"
 distance_nm = 3.0
 height_ft = 950
 speed_kt = 70
+
+[weather]
+wind_kt = 12
+wind_from_deg = 250
+gust_kt = 8
+temp_c = 20

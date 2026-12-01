@@ -4,6 +4,7 @@ use crate::{
     airplane::Airplane,
     control::Controls,
     waypoint::{self, Route},
+    weather::Weather,
     world::World,
 };
 
@@ -57,16 +58,22 @@ pub struct NavData {
 }
 
 impl FlightData {
-    pub fn gather(plane: &Airplane, controls: &Controls, world: &World, route: &Route) -> Self {
+    pub fn gather(
+        plane: &Airplane,
+        controls: &Controls,
+        world: &World,
+        weather: &Weather,
+        route: &Route,
+    ) -> Self {
         let (ground, _) = world.ground(plane.pos.x, plane.pos.z);
-        let speed = plane.vel.norm();
+        let airspeed = (plane.vel - weather.wind_at(plane.pos)).norm();
         let ground_speed = vec2(plane.vel.x, plane.vel.z).norm();
 
         const FLIGHT_PATH_MARKER_DISTANCE: f64 = 2000.0; // [m]
-        let flight_path_point = (speed > 5.0).then(|| {
+        let flight_path_point = (plane.vel.norm() > 5.0).then(|| {
             world
                 .origin
-                .relative(plane.pos + plane.vel / speed * FLIGHT_PATH_MARKER_DISTANCE)
+                .relative(plane.pos + plane.vel / plane.vel.norm() * FLIGHT_PATH_MARKER_DISTANCE)
         });
 
         Self {
@@ -75,7 +82,7 @@ impl FlightData {
             heading: plane.heading() as f32,
             altitude: plane.pos.y as f32,
             height_above_ground: (plane.pos.y - ground as f64 - plane.gear_height()) as f32,
-            airspeed: speed as f32,
+            airspeed: airspeed as f32,
             ground_speed: ground_speed as f32,
             vertical_speed: plane.vel.y as f32,
             throttle: controls.throttle,

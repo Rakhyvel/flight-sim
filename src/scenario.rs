@@ -1,11 +1,12 @@
 use std::{collections::HashMap, f64::consts::PI};
 
-use nalgebra_glm::{vec3, Vec3};
+use nalgebra_glm::{vec3, DVec3, Vec3};
 use serde::Deserialize;
 
 use crate::{
     config::AirplaneConfig,
     hud::{Mood, Notice},
+    units::MS_PER_KT,
 };
 
 #[derive(Deserialize)]
@@ -31,6 +32,8 @@ pub struct Scenario {
     #[serde(default, rename = "sight")]
     pub sights: Vec<Sight>,
     pub rescue: Option<RescueSetup>,
+    #[serde(default)]
+    pub weather: WeatherConfig,
 }
 
 fn full_tanks() -> f64 {
@@ -97,6 +100,35 @@ fn one_hiker() -> u32 {
 
 fn default_hiker_kg() -> f64 {
     120.0 // just down right irresponsible
+}
+
+#[derive(Deserialize)]
+#[serde(default)]
+pub struct WeatherConfig {
+    pub wind_kt: f64,
+    pub wind_from_deg: f64,
+    pub gust_kt: f64,
+    /// The temperature at sea level, cooler with height
+    pub temp_c: f64,
+}
+
+impl Default for WeatherConfig {
+    fn default() -> Self {
+        Self {
+            wind_kt: 0.0,
+            wind_from_deg: 0.0,
+            gust_kt: 0.0,
+            temp_c: 15.0, // standard day
+        }
+    }
+}
+
+impl WeatherConfig {
+    pub fn wind(&self) -> DVec3 {
+        let from = self.wind_from_deg.to_radians();
+        let toward_from = vec3(from.sin(), 0.0, -from.cos());
+        -toward_from * self.wind_kt * MS_PER_KT
+    }
 }
 
 impl Scenario {
