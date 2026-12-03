@@ -11,7 +11,7 @@ use apricot::{
         RenderContext,
     },
 };
-use nalgebra_glm::{vec2, vec3, vec4, DVec2, I32Vec2, Mat4};
+use nalgebra_glm::{vec2, vec3, vec4, DVec2, I32Vec2, Mat4, Vec3};
 
 use crate::{
     airplane::Airplane,
@@ -103,7 +103,7 @@ const BRIEFING_TIME: f64 = 10.0;
 //     - [x] distance haze, fog
 //     - [ ] Higher LOD shadow maps for the airplane, maybe cascading shadow maps
 //     - [x] actual times of day that change in real time
-//     - [ ] sun path determined by actual latitude and day of year
+//     - [x] sun path determined by actual latitude and day of year
 //     - [ ] night time, stars, moon phase and light, runway point lights (needs small support from apricot for multiple point lights?)
 //     - [x] atmospheric effects (golden hour, overcast skies, sunrise, sunset)
 //     - [ ] rain, wind, upwelling from mountains, actual raindrops when raining?
@@ -265,7 +265,7 @@ impl FlightSim {
         let scenario_path = scenario_path.to_string();
         let scenario = Scenario::load(&scenario_path);
 
-        let mut light = DirectionalLight::new(sun_direction(scenario.time_of_day), 2048)?;
+        let mut light = DirectionalLight::new(Vec3::y(), 2048)?;
         light.frustum.shadow_distance = 150.0;
         app.renderer.set_light(Some(&light));
 
@@ -473,8 +473,16 @@ impl Scene for FlightSim {
         }
 
         let shown_clock = (self.clock / SUN_STEP_SECS).floor() * SUN_STEP_SECS;
-        let hours = self.scenario.time_of_day + shown_clock / 360.0;
-        self.light.frustum.set_direction(sun_direction(hours));
+        let hours = self.scenario.time_of_day + shown_clock / 3600.0;
+        let (latitude, _) = self
+            .world
+            .map
+            .geo
+            .to_lat_lon(self.plane.pos.x, self.plane.pos.z);
+        let latitude = (latitude * 10.0).round() / 10.0;
+        self.light
+            .frustum
+            .set_direction(sun_direction(latitude, self.scenario.day_of_year, hours));
 
         self.weather.update(dt);
 

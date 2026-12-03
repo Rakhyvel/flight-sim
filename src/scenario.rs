@@ -3,6 +3,8 @@ use std::{collections::HashMap, f64::consts::PI};
 use nalgebra_glm::{vec3, DVec3, Vec3};
 use serde::Deserialize;
 
+const SPRING_EQUINOX_DAY: f64 = 80.0;
+
 use crate::{
     config::AirplaneConfig,
     hud::{Mood, Notice},
@@ -25,6 +27,8 @@ pub struct Scenario {
     pub station_loads: HashMap<String, f64>,
     /// Local solar time [h]
     pub time_of_day: f64,
+    #[serde(default = "spring_equinox")]
+    pub day_of_year: f64, // TODO: Should be i32?
     pub start: Start,
     /// Name of the runway to land on
     pub land: String,
@@ -38,6 +42,10 @@ pub struct Scenario {
 
 fn full_tanks() -> f64 {
     1.0
+}
+
+fn spring_equinox() -> f64 {
+    SPRING_EQUINOX_DAY
 }
 
 /// Where the plane is when the scenario begins
@@ -192,17 +200,21 @@ impl Scenario {
     }
 }
 
-// TODO: Also incorporate latitude and day of year
-/// Get the direction toward the sun given the time of day
-pub fn sun_direction(hours: f64) -> Vec3 {
-    const NOON_TILT: f32 = 0.5; // [rad] how far south of straight up the noon sun sits
-    let arc = ((hours - 6.0) / 12.0 * PI) as f32; // 0 at sunrise, pi at sunset
-    vec3(
-        arc.cos(),
-        arc.sin() * NOON_TILT.cos(),
-        arc.sin() * NOON_TILT.sin(),
-    )
-    .normalize()
+/// Get the direction toward the sun given the date, time, and latitude
+pub fn sun_direction(latitude: f64, day_of_year: f64, hours: f64) -> Vec3 {
+    const AXIAL_TILT: f64 = 0.4091;
+    const DAYS_PER_YEAR: f64 = 365.25;
+
+    let orbit_angle = (day_of_year - SPRING_EQUINOX_DAY) / DAYS_PER_YEAR * 2.0 * PI;
+    let declination = (AXIAL_TILT.sin() * orbit_angle.sin()).asin();
+
+    let hour_angle = (hours - 12.0) / 24.0 * 2.0 * PI;
+
+    let lat = latitude.to_radians();
+    let up = lat.sin() * declination.sin() + lat.cos() * declination.cos() * hour_angle.cos();
+    let east = -declination.cos() * hour_angle.sin();
+    let north = lat.cos() * declination.sin() - lat.sin() * declination.cos() * hour_angle.cos();
+    vec3(east, up, -north).cast()
 }
 
 pub fn list_scenarios(dir: &str) -> Vec<(String, Result<Scenario, String>)> {
@@ -237,5 +249,21 @@ mod tests {
                 Err(e) => panic!("{e}"),
             }
         }
+    }
+
+    #[test]
+    fn sun_follows_latitude_and_season() {
+        // The sun rises due east at 6, highest at noon, 90 - latitude up, due south at the equinox
+        let rise = sun_direction(40.0, SPRING_EQUINOX_DAY, 6.0);
+        assert!(rise.y.abs() < 1e-3 && rise.x > 0.999);
+        let noon = sun_direction(40.0, SPRING_EQUINOX_DAY, 12.0);
+        assert!((noon.y.asin().to_degrees() - 50.0).abs() < 0.1);
+        assert!(noon.z > 0.0 && noon.x.abs() < 1e-6);
+
+        // The sun is higher, and still up after 19:00 in midsummer
+        let summer_noon = sun_direction(40.0, 172.0, 12.0);
+        assert!((summer_noon.y.asin().to_degrees() - 73.4).abs() < 0.2);
+        assert!(sun_direction(40.0, 172.0, 19.25).y > 0.0);
+        assert!(sun_direction(40.0, 172.0, 19.6).y < 0.0);
     }
 }
