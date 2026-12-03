@@ -146,7 +146,6 @@ const BRIEFING_TIME: f64 = 10.0;
 //     - [x] lists scenarios
 //     - [ ] arrow keys should select the next scenario down
 //     - [ ] estimated time for the scenarios
-//     - [ ] controls menu
 // - [ ] pause menu (split up sim clock vs app clock)
 // - [ ] ability to configure joysticks and key bindings
 // - [ ] cockpit camera? idrc about this ngl
@@ -172,6 +171,7 @@ struct FlightSim {
     water_program: ProgramId,
     sea_mesh: MeshId,
     atmosphere: Atmosphere,
+    runway_lights_program: ProgramId,
 
     world: World,
     weather: Weather,
@@ -244,10 +244,20 @@ impl FlightSim {
             ),
             Some("water"),
         )?;
+        let runway_lights_program = renderer.add_program_from_source(
+            glsl!("shaders/atmosphere.glsl", "shaders/runway_lights.vert"),
+            glsl!("shaders/tonemap.glsl", "shaders/runway_lights.frag"),
+            Some("runway lights"),
+        )?;
 
         // Atmosphere lookups for the shaders
         let atmosphere = Atmosphere::new(renderer)?;
-        for program in [renderer.builtins.program_3d, sky_program, water_program] {
+        for program in [
+            renderer.builtins.program_3d,
+            sky_program,
+            water_program,
+            runway_lights_program,
+        ] {
             atmosphere.connect(renderer, program);
         }
 
@@ -268,6 +278,7 @@ impl FlightSim {
             plane_trim_mesh: renderer.add_mesh_data(plane_model.trim, None),
             plane_prop_mesh: renderer.add_mesh_data(plane_model.prop, None),
             cube_mesh: renderer.add_mesh_data(MeshData::cube(), None),
+            runway_lights_program,
             atmosphere,
             prop_angle: 0.0,
             prop_rps: 0.0,
@@ -605,6 +616,13 @@ impl Scene for FlightSim {
 
         // Draw the sky, after everything else 3d
         renderer.draw_sky(self.light.direction());
+
+        // Draw the runway lights
+        renderer
+            .uniform(self.runway_lights_program, "u_screen_height")
+            .set_f32(renderer.screen_size().y as f32);
+        self.world
+            .draw_runway_lights(renderer, self.runway_lights_program, self.plane.pos);
 
         let data = FlightData::gather(
             &self.plane,

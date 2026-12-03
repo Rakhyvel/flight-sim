@@ -77,7 +77,7 @@ impl BuiltTile {
 pub struct World {
     pub runways: Vec<Runway>,
     /// Where each runway's meshes are anchored, and its asphalt and markings
-    runway_meshes: Vec<(DVec3, MeshId, MeshId)>,
+    runway_meshes: Vec<(DVec3, MeshId, MeshId, MeshId)>,
 
     pub map: Heightmap,
     /// Which tiles to draw
@@ -130,12 +130,13 @@ impl World {
         let runway_meshes = strips
             .iter()
             .map(|&(a, b, width)| {
-                let (asphalt, marks) =
+                let (asphalt, marks, lights) =
                     runway_model::runway_meshes(a, b, width, |x, z| map.ground(x, z));
                 (
                     DVec3::new(a.x, 0.0, a.y),
                     renderer.add_mesh_data(asphalt, None),
                     renderer.add_mesh_data(marks, None),
+                    renderer.add_mesh_data(lights, None),
                 )
             })
             .collect();
@@ -153,9 +154,10 @@ impl World {
 
     /// Unload all the stuff on the GPU
     pub fn unload(&mut self, renderer: &RenderContext) {
-        for (_, asphalt, marks) in self.runway_meshes.drain(..) {
+        for (_, asphalt, marks, lights) in self.runway_meshes.drain(..) {
             renderer.unload_mesh(asphalt);
             renderer.unload_mesh(marks);
+            renderer.unload_mesh(lights);
         }
         for (_, built_tile) in self.tiles.drain() {
             built_tile.unload(renderer);
@@ -313,7 +315,7 @@ impl World {
             ..Default::default()
         };
         let white = renderer.builtins.white_texture;
-        for &(anchor, surface, marks) in &self.runway_meshes {
+        for &(anchor, surface, marks, _) in &self.runway_meshes {
             let offset = anchor - camera;
             if offset.x.hypot(offset.z) > RUNWAY_DRAW_DISTANCE {
                 continue;
@@ -365,6 +367,22 @@ impl World {
 
         // cleanup after yourself!
         renderer.uniform(program, "u_detail").set_f32(0.0);
+    }
+
+    pub fn draw_runway_lights(&self, renderer: &RenderContext, program: ProgramId, camera: DVec3) {
+        let glow = DrawOptions {
+            depth_write: false, // soft edges shouldn't hide what's behind
+            culling: false,
+            ..Default::default()
+        };
+        for &(anchor, _, _, lights) in &self.runway_meshes {
+            let offset = anchor - camera;
+            if offset.x.hypot(offset.z) > RUNWAY_DRAW_DISTANCE {
+                continue;
+            }
+            let model = self.origin.transform(anchor, Mat4::identity());
+            renderer.draw_mesh_with_program(program, lights, model, &glow);
+        }
     }
 
     /// Where the runway lies on the map
