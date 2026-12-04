@@ -27,7 +27,7 @@ use crate::{
     menu::Menu,
     minimap::Minimap,
     rescue::Rescue,
-    scenario::{sun_direction, Scenario, Start},
+    scenario::{star_rotation, sun_direction, Scenario, Start},
     tour::Tour,
     units::{MS_PER_KT, M_PER_FT, M_PER_NM},
     waypoint::{Route, Waypoint, WaypointKind},
@@ -63,6 +63,7 @@ mod region;
 mod rescue;
 mod runway_model;
 mod scenario;
+mod stars;
 mod terrain_color;
 mod tiles;
 mod tour;
@@ -93,8 +94,7 @@ const BRIEFING_TIME: f64 = 10.0;
 //     - [ ] zoom in and out with [ and ]
 //     - [ ] make it more like an FMS, display the route name, range, ETE here, and let the player reprogram it
 //     - [ ] remove GS, RA, HDG. Move VS to PFD
-//     - [ ] able to drop a point of interest, might make hiker rescue easier, or maybe make it too easy?
-//     - [ ] show the search radius for rescues on the map too
+//     - [ ] show the search radius for rescues on the map
 //     - [ ] water above sea level, I feel like _i_ can tell where there should be water, it's really flat and in a valley, so hopefully an algorithm can too
 //     - [ ] seamless flight between two regions' tiffs, OR >=750km^2 maps
 //     - [ ] climate, so that AZ looks hot/dry, CA/CO look cool/dry, HI looks hot/wet. could probably just interpolate fixed city climate averages
@@ -172,6 +172,8 @@ struct FlightSim {
     sea_mesh: MeshId,
     atmosphere: Atmosphere,
     runway_lights_program: ProgramId,
+    star_program: ProgramId,
+    star_mesh: MeshId,
 
     world: World,
     weather: Weather,
@@ -249,6 +251,15 @@ impl FlightSim {
             glsl!("shaders/tonemap.glsl", "shaders/runway_lights.frag"),
             Some("runway lights"),
         )?;
+        let star_program = renderer.add_program_from_source(
+            glsl!(
+                "shaders/atmosphere.glsl",
+                "shaders/sky_lut.glsl",
+                "shaders/stars.vert"
+            ),
+            glsl!("shaders/tonemap.glsl", "shaders/stars.frag"),
+            Some("stars"),
+        )?;
 
         // Atmosphere lookups for the shaders
         let atmosphere = Atmosphere::new(renderer)?;
@@ -257,6 +268,7 @@ impl FlightSim {
             sky_program,
             water_program,
             runway_lights_program,
+            star_program,
         ] {
             atmosphere.connect(renderer, program);
         }
@@ -279,6 +291,11 @@ impl FlightSim {
             plane_prop_mesh: renderer.add_mesh_data(plane_model.prop, None),
             cube_mesh: renderer.add_mesh_data(MeshData::cube(), None),
             runway_lights_program,
+            star_program,
+            star_mesh: renderer.add_mesh_data(
+                stars::star_mesh("assets/stars.csv").expect("couldn't load the stars"),
+                None,
+            ),
             atmosphere,
             prop_angle: 0.0,
             prop_rps: 0.0,
@@ -483,6 +500,14 @@ impl Scene for FlightSim {
         self.light
             .frustum
             .set_direction(sun_direction(latitude, self.scenario.day_of_year, hours));
+        let star_hours = self.scenario.time_of_day + self.clock / 3600.0;
+        app.renderer
+            .uniform(self.star_program, "u_star_rotation")
+            .set_mat3(&star_rotation(
+                latitude,
+                self.scenario.day_of_year,
+                star_hours,
+            ));
 
         self.weather.update(dt);
 
@@ -624,6 +649,21 @@ impl Scene for FlightSim {
 
         // Draw the sky, after everything else 3d
         renderer.draw_sky(self.light.direction());
+
+        // Stars, over the sky
+        renderer
+            .uniform(self.star_program, "u_screen_height")
+            .set_f32(renderer.screen_size().y as f32);
+        renderer.draw_mesh_with_program(
+            self.star_program,
+            self.star_mesh,
+            Mat4::identity(),
+            &DrawOptions {
+                depth_write: false,
+                culling: false,
+                ..Default::default()
+            },
+        );
 
         // Draw the runway lights
         renderer

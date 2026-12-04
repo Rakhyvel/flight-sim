@@ -80,7 +80,7 @@ pub fn runway_meshes(
     for i in 0..=along {
         let t = len * i as f32 / along as f32;
         for s in [-half - EDGE_LIGHT_OUTSET, half + EDGE_LIGHT_OUTSET] {
-            push_light(&mut lights, point(t, s, LIGHT_HEIGHT).0, Vec3::zeros());
+            push_sprite(&mut lights, point(t, s, LIGHT_HEIGHT).0, Vec3::zeros());
         }
     }
     // At the ends
@@ -89,7 +89,7 @@ pub fn runway_meshes(
         for k in 0..=across {
             let s = -half + width * k as f32 / across as f32;
             let outward = vec3(outward.x, 0.0, outward.y);
-            push_light(&mut lights, point(t, s, LIGHT_HEIGHT).0, outward);
+            push_sprite(&mut lights, point(t, s, LIGHT_HEIGHT).0, outward);
         }
     }
 
@@ -106,8 +106,9 @@ fn push_quad(mesh: &mut MeshData, corners: [(Vec3, Vec3); 4]) {
         .extend_from_slice(&[base, base + 1, base + 2, base + 2, base + 1, base + 3]);
 }
 
-/// Add a light at `pos`. `outward` is the way its green side faces, or zero for a white light
-fn push_light(mesh: &mut MeshData, pos: Vec3, outward: Vec3) {
+// Idk if this really goes here but idk where else to put it
+/// Add a square at `pos` for a shader to spread out on the screen, with `data` for whatever it wants
+pub fn push_sprite(mesh: &mut MeshData, pos: Vec3, data: Vec3) {
     let base = mesh.vertices.len() as u32;
     for corner in [
         vec2(-1.0, -1.0),
@@ -115,7 +116,7 @@ fn push_light(mesh: &mut MeshData, pos: Vec3, outward: Vec3) {
         vec2(-1.0, 1.0),
         vec2(1.0, 1.0),
     ] {
-        mesh.vertices.push(Vertex::new(pos, outward, corner));
+        mesh.vertices.push(Vertex::new(pos, data, corner));
     }
     mesh.indices
         .extend_from_slice(&[base, base + 1, base + 2, base + 2, base + 1, base + 3]);

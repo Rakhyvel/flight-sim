@@ -1,9 +1,11 @@
 use std::{collections::HashMap, f64::consts::PI};
 
-use nalgebra_glm::{vec3, DVec3, Vec3};
+use nalgebra_glm::{vec3, DMat3, DVec3, Mat3, Vec3};
 use serde::Deserialize;
 
 const SPRING_EQUINOX_DAY: f64 = 80.0;
+const AXIAL_TILT: f64 = 0.4091;
+const DAYS_PER_YEAR: f64 = 365.25;
 
 use crate::{
     config::AirplaneConfig,
@@ -200,21 +202,36 @@ impl Scenario {
     }
 }
 
-/// Get the direction toward the sun given the date, time, and latitude
-pub fn sun_direction(latitude: f64, day_of_year: f64, hours: f64) -> Vec3 {
-    const AXIAL_TILT: f64 = 0.4091;
-    const DAYS_PER_YEAR: f64 = 365.25;
-
+fn sun_among_stars(day_of_year: f64) -> (f64, f64) {
     let orbit_angle = (day_of_year - SPRING_EQUINOX_DAY) / DAYS_PER_YEAR * 2.0 * PI;
+    let right_ascension = (AXIAL_TILT.cos() * orbit_angle.sin()).atan2(orbit_angle.cos());
     let declination = (AXIAL_TILT.sin() * orbit_angle.sin()).asin();
+    (right_ascension, declination)
+}
 
-    let hour_angle = (hours - 12.0) / 24.0 * 2.0 * PI;
+fn solar_hour_angle(hours: f64) -> f64 {
+    (hours - 12.0) / 24.0 * 2.0 * PI
+}
 
+fn sky_direction(latitude: f64, declination: f64, hour_angle: f64) -> DVec3 {
     let lat = latitude.to_radians();
     let up = lat.sin() * declination.sin() + lat.cos() * declination.cos() * hour_angle.cos();
     let east = -declination.cos() * hour_angle.sin();
     let north = lat.cos() * declination.sin() - lat.sin() * declination.cos() * hour_angle.cos();
-    vec3(east, up, -north).cast()
+    vec3(east, up, -north)
+}
+
+/// Get the direction toward the sun given the date, time, and latitude
+pub fn sun_direction(latitude: f64, day_of_year: f64, hours: f64) -> Vec3 {
+    let (_, declination) = sun_among_stars(day_of_year);
+    sky_direction(latitude, declination, solar_hour_angle(hours)).cast()
+}
+
+pub fn star_rotation(latitude: f64, day_of_year: f64, hours: f64) -> Mat3 {
+    let (sun_ra, _) = sun_among_stars(day_of_year);
+    let meridian_ra = sun_ra + solar_hour_angle(hours);
+    let at = |ra: f64, dec: f64| sky_direction(latitude, dec, meridian_ra - ra);
+    DMat3::from_columns(&[at(0.0, 0.0), at(0.5 * PI, 0.0), at(0.0, 0.5 * PI)]).cast()
 }
 
 pub fn list_scenarios(dir: &str) -> Vec<(String, Result<Scenario, String>)> {
@@ -265,5 +282,21 @@ mod tests {
         assert!((summer_noon.y.asin().to_degrees() - 73.4).abs() < 0.2);
         assert!(sun_direction(40.0, 172.0, 19.25).y > 0.0);
         assert!(sun_direction(40.0, 172.0, 19.6).y < 0.0);
+    }
+
+    #[test]
+    fn stars_turn_with_the_sun() {
+        // The north celestial pole sits due north, as high as the latitude, at any time
+        let pole = star_rotation(40.0, 200.0, 3.7) * vec3(0.0, 0.0, 1.0);
+        assert!((pole.y.asin().to_degrees() - 40.0).abs() < 1e-3);
+        assert!(pole.z < 0.0 && pole.x.abs() < 1e-5);
+
+        // The sun's place among the stars lands right where sun_direction puts it
+        for (day, hours) in [(80.0, 9.0), (172.0, 15.5), (300.0, 7.0)] {
+            let (ra, dec) = sun_among_stars(day);
+            let among = vec3(dec.cos() * ra.cos(), dec.cos() * ra.sin(), dec.sin()).cast::<f32>();
+            let seen = star_rotation(40.0, day, hours) * among;
+            assert!((seen - sun_direction(40.0, day, hours)).norm() < 1e-5);
+        }
     }
 }

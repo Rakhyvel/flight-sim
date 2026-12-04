@@ -3,7 +3,7 @@ description = """
 A day hiker came down the wrong side of Mount Si and is waiting somewhere in the valley by North Bend. Off the grass at Harvey Field, find them, and bring them back."""
 region = "Seattle"
 plane = "j3cub"
-time_of_day = 15.0
+time_of_day = 1.0
 land = "S43 33L"
 
 [start]
